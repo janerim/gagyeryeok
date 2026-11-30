@@ -141,4 +141,24 @@ export const MIGRATIONS: ((db: SQLiteDatabase) => Promise<void>)[] = [
       );
     `);
   },
+  // v7: 자동이체 그룹과 목록 순서. 기존 자동이체는 만든 순서대로 번호를 매긴다
+  async (db) => {
+    await db.execAsync(`
+      CREATE TABLE recurring_group (
+        id         TEXT PRIMARY KEY,
+        name       TEXT NOT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+      );
+      ALTER TABLE recurring ADD COLUMN group_id TEXT;
+      ALTER TABLE recurring ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0;
+      UPDATE recurring SET sort_order = (
+        SELECT COUNT(*) FROM recurring AS r
+        WHERE r.created_at < recurring.created_at
+           OR (r.created_at = recurring.created_at AND r.id < recurring.id)
+      );
+    `);
+  },
 ];

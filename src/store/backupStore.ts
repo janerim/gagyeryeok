@@ -12,6 +12,7 @@ import {
 } from '@/domain/backup';
 import { useAccountStore } from './accountStore';
 import { useCategoryStore } from './categoryStore';
+import { useRecurringGroupStore } from './recurringGroupStore';
 import { useRecurringStore } from './recurringStore';
 import { useTransactionStore } from './transactionStore';
 
@@ -67,6 +68,7 @@ async function reloadAll(): Promise<void> {
     useAccountStore.getState().load(),
     useCategoryStore.getState().load(),
     useRecurringStore.getState().load(),
+    useRecurringGroupStore.getState().load(),
     useTransactionStore.getState().reload(),
   ]);
   // 백업 이후 지난 출금일의 자동이체를 채운다

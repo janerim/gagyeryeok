@@ -15,6 +15,8 @@ type Row = {
   billing_day: number;
   start_date: string;
   end_date: string | null;
+  group_id: string | null;
+  sort_order: number;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
@@ -32,6 +34,8 @@ const toRecurring = (r: Row): Recurring => ({
   billingDay: r.billing_day,
   startDate: r.start_date,
   endDate: r.end_date,
+  groupId: r.group_id,
+  sortOrder: r.sort_order,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
   deletedAt: r.deleted_at,
@@ -41,7 +45,7 @@ export class SqliteRecurringRepository implements RecurringRepository {
   async list(): Promise<Recurring[]> {
     const db = await getDB();
     const rows = await db.getAllAsync<Row>(
-      'SELECT * FROM recurring WHERE deleted_at IS NULL ORDER BY created_at'
+      'SELECT * FROM recurring WHERE deleted_at IS NULL ORDER BY sort_order, created_at'
     );
     return rows.map(toRecurring);
   }
@@ -56,11 +60,15 @@ export class SqliteRecurringRepository implements RecurringRepository {
     const db = await getDB();
     const now = nowISO();
     const id = randomUUID();
+    const max = await db.getFirstAsync<{ m: number | null }>(
+      'SELECT MAX(sort_order) AS m FROM recurring WHERE deleted_at IS NULL'
+    );
+    const sortOrder = (max?.m ?? -1) + 1;
     await db.runAsync(
       `INSERT INTO recurring
          (id, name, type, amount, account_id, to_account_id, category_id, cycle, billing_day,
-          start_date, end_date, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          start_date, end_date, group_id, sort_order, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       input.name,
       input.type,
@@ -72,10 +80,12 @@ export class SqliteRecurringRepository implements RecurringRepository {
       input.billingDay,
       input.startDate,
       input.endDate,
+      input.groupId,
+      sortOrder,
       now,
       now
     );
-    return { id, ...input, createdAt: now, updatedAt: now, deletedAt: null };
+    return { id, ...input, sortOrder, createdAt: now, updatedAt: now, deletedAt: null };
   }
 
   async update(id: string, input: RecurringInput): Promise<void> {
@@ -83,7 +93,7 @@ export class SqliteRecurringRepository implements RecurringRepository {
     await db.runAsync(
       `UPDATE recurring
        SET name = ?, type = ?, amount = ?, account_id = ?, to_account_id = ?, category_id = ?,
-           cycle = ?, billing_day = ?, start_date = ?, end_date = ?, updated_at = ?
+           cycle = ?, billing_day = ?, start_date = ?, end_date = ?, group_id = ?, updated_at = ?
        WHERE id = ?`,
       input.name,
       input.type,
@@ -95,9 +105,26 @@ export class SqliteRecurringRepository implements RecurringRepository {
       input.billingDay,
       input.startDate,
       input.endDate,
+      input.groupId,
       nowISO(),
       id
     );
+  }
+
+  async reorder(entries: { id: string; groupId: string | null }[]): Promise<void> {
+    const db = await getDB();
+    const now = nowISO();
+    await db.withTransactionAsync(async () => {
+      for (let i = 0; i < entries.length; i++) {
+        await db.runAsync(
+          'UPDATE recurring SET sort_order = ?, group_id = ?, updated_at = ? WHERE id = ?',
+          i,
+          entries[i].groupId,
+          now,
+          entries[i].id
+        );
+      }
+    });
   }
 
   async softDelete(id: string): Promise<void> {

@@ -13,6 +13,8 @@ type RecurringStore = {
   add: (input: RecurringInput, linkTransactionId?: string) => Promise<void>;
   edit: (id: string, input: RecurringInput) => Promise<void>;
   remove: (id: string) => Promise<void>;
+  /** 목록 순서와 그룹을 한 번에 바꾼다 (목록 편집의 드래그) */
+  reorder: (entries: { id: string; groupId: string | null }[]) => Promise<void>;
   /** 오늘까지 출금일이 지났는데 아직 거래가 없는 자동이체를 거래로 만든다. 만든 건수 반환 */
   generateDue: () => Promise<number>;
   /** 이번 주기(매주: 이번 주, 매월: 이번 달, 매년: 올해)에 이 자동이체로 이미 기록된 거래 */
@@ -47,6 +49,10 @@ export const useRecurringStore = create<RecurringStore>((set, get) => ({
   },
   remove: async (id) => {
     await repositories.recurring.softDelete(id);
+    await get().load();
+  },
+  reorder: async (entries) => {
+    await repositories.recurring.reorder(entries);
     await get().load();
   },
   generateDue: () => {

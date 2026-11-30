@@ -8,6 +8,7 @@ import { Colors } from '@/constants/colors';
 import { getDB } from '@/data/db/database';
 import { useAccountStore } from '@/store/accountStore';
 import { useCategoryStore } from '@/store/categoryStore';
+import { useRecurringGroupStore } from '@/store/recurringGroupStore';
 import { useRecurringStore } from '@/store/recurringStore';
 
 export default function RootLayout() {
@@ -20,6 +21,7 @@ export default function RootLayout() {
         useAccountStore.getState().load(),
         useCategoryStore.getState().load(),
         useRecurringStore.getState().load(),
+        useRecurringGroupStore.getState().load(),
       ]);
       await useRecurringStore.getState().generateDue();
       setReady(true);
@@ -71,6 +73,10 @@ export default function RootLayout() {
           />
           <Stack.Screen name="recurring" options={{ headerShown: true, title: '자동이체' }} />
           <Stack.Screen name="retro" options={{ headerShown: true, title: '회고' }} />
+          <Stack.Screen
+            name="recurring-groups"
+            options={{ headerShown: true, title: '자동이체 그룹' }}
+          />
           <Stack.Screen
             name="settings/index"
             options={{ headerShown: true, title: '설정' }}

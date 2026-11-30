@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   Keyboard,
+  type KeyboardEvent,
   TextInput,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -20,17 +21,20 @@ export function useKeyboardInset() {
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const [bottom, setBottom] = useState(0);
   const offsetY = useRef(0);
+  const current = useRef(0);
 
   useEffect(() => {
+    // 높이가 실제로 바뀔 때만 애니메이션을 건다. 같은 키보드끼리 입력칸을 옮기면(금액 → 출금일) 높이가 같아
+    // 화면이 다시 그려지지 않는데, 그때 걸어 둔 애니메이션이 남아 다음에 글자를 칠 때의 화면 갱신에 적용된다
+    const move = (e: KeyboardEvent, height: number) => {
+      if (height === current.current) return;
+      current.current = height;
+      Keyboard.scheduleLayoutAnimation(e);
+      setBottom(height);
+    };
     const subs = [
-      Keyboard.addListener('keyboardWillShow', (e) => {
-        Keyboard.scheduleLayoutAnimation(e);
-        setBottom(e.endCoordinates.height);
-      }),
-      Keyboard.addListener('keyboardWillHide', (e) => {
-        Keyboard.scheduleLayoutAnimation(e);
-        setBottom(0);
-      }),
+      Keyboard.addListener('keyboardWillShow', (e) => move(e, e.endCoordinates.height)),
+      Keyboard.addListener('keyboardWillHide', (e) => move(e, 0)),
       // 화면이 줄어든 뒤, 포커스된 입력이 스크롤 영역 아래로 밀려나 있으면 보이는 데까지 올린다
       Keyboard.addListener('keyboardDidShow', () => {
         const input = TextInput.State.currentlyFocusedInput();

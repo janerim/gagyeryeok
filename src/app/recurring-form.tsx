@@ -21,6 +21,7 @@ import {
 import { useKeyboardInset } from '@/hooks/useKeyboardInset';
 import { selectVisibleAccounts, useAccountStore } from '@/store/accountStore';
 import { selectActiveCategories, useCategoryStore } from '@/store/categoryStore';
+import { useRecurringGroupStore } from '@/store/recurringGroupStore';
 import { useRecurringStore } from '@/store/recurringStore';
 import type { RecurringCycle, RecurringInput, RecurringType, Transaction } from '@/types';
 
@@ -63,6 +64,8 @@ export default function RecurringFormScreen() {
   // 매주일 때의 요일 1(월)~7(일). 처음에는 오늘 요일
   const [weekday, setWeekday] = useState(getISODay(new Date()));
   const [startDate, setStartDate] = useState(today);
+  const groups = useRecurringGroupStore((s) => s.groups);
+  const [groupId, setGroupId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [source, setSource] = useState<Transaction | null>(null);
   const keyboard = useKeyboardInset();
@@ -102,6 +105,7 @@ export default function RecurringFormScreen() {
     if (existing.cycle === 'WEEKLY') setWeekday(existing.billingDay);
     else setBillingDayText(String(existing.billingDay));
     setStartDate(existing.startDate);
+    setGroupId(existing.groupId);
   }, [existing]);
 
   // 거래로 만들기: 그 거래 내용으로 채우고, 시작일은 거래 날짜 (오늘까지 빈 주기는 저장할 때 채워진다)
@@ -165,6 +169,8 @@ export default function RecurringFormScreen() {
       billingDay,
       startDate: isEdit ? startDate : backdatedStart(startDate, { cycle, billingDay }, today),
       endDate: existing?.endDate ?? null,
+      // 지워진 그룹이면 미분류로 저장한다
+      groupId: groups.some((g) => g.id === groupId) ? groupId : null,
     };
     setSaving(true);
     try {
@@ -361,6 +367,23 @@ export default function RecurringFormScreen() {
           <DateStepper value={startDate} onChange={setStartDate} />
         </Field>
 
+        <Field label="그룹 (선택)">
+          <View style={styles.chips}>
+            {groups.map((g) => (
+              <Chip
+                key={g.id}
+                label={g.name}
+                selected={g.id === groupId}
+                // 다시 누르면 미분류로
+                onPress={() => setGroupId(g.id === groupId ? null : g.id)}
+              />
+            ))}
+            <Pressable onPress={() => router.push('/recurring-groups')} style={styles.groupLink} hitSlop={6}>
+              <Text style={styles.groupLinkText}>{groups.length === 0 ? '+ 그룹 만들기' : '그룹 관리'}</Text>
+            </Pressable>
+          </View>
+        </Field>
+
         {preview && (
           <View style={styles.preview}>
             <Text style={styles.previewText}>
@@ -417,6 +440,8 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 },
   noticeText: { color: Colors.textSecondary, fontSize: 14, textAlign: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  groupLink: { paddingHorizontal: 4, paddingVertical: 8 },
+  groupLinkText: { fontSize: 14, fontWeight: '600', color: Colors.primary },
   dayRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dayInput: { width: 64, textAlign: 'center' },
   dayUnit: { fontSize: 15, color: Colors.textPrimary },

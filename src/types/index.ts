@@ -97,6 +97,18 @@ export type Recurring = Audit & {
   billingDay: number; // WEEKLY: 요일 1(월)~7(일) / 그 외: 1~31, 없는 날짜는 그 달 말일로 보정
   startDate: string; // YYYY-MM-DD
   endDate: string | null;
+  groupId: string | null; // 자동이체 목록에서 묶는 그룹. 없으면 미분류
+  sortOrder: number; // 목록 전체에서의 순서
 };
 
-export type RecurringInput = Omit<Recurring, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>;
+export type RecurringInput = Omit<
+  Recurring,
+  'id' | 'sortOrder' | 'createdAt' | 'updatedAt' | 'deletedAt'
+>;
+
+/** 자동이체 목록을 묶는 그룹 (고정비, 구독, 저축 등). 사용자가 직접 만든다 */
+export type RecurringGroup = Audit & {
+  id: string;
+  name: string;
+  sortOrder: number;
+};

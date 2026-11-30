@@ -1,19 +1,40 @@
-import { useMemo } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { router, Stack } from 'expo-router';
 import { format, parseISO } from 'date-fns';
+import ReorderableList, {
+  reorderItems,
+  useReorderableDrag,
+  type ReorderableListReorderEvent,
+} from 'react-native-reorderable-list';
 import { Colors } from '@/constants/colors';
 import { formatWon } from '@/domain/money';
 import { monthTotal, nextOccurrence, scheduleLabel } from '@/domain/recurring';
+import {
+  flattenSections,
+  groupRecurrings,
+  readReorderedRows,
+  type RecurringListRow,
+} from '@/domain/recurringGroups';
 import { useAccountStore } from '@/store/accountStore';
 import { useCategoryStore } from '@/store/categoryStore';
+import { useRecurringGroupStore } from '@/store/recurringGroupStore';
 import { useRecurringStore } from '@/store/recurringStore';
+import type { Recurring, RecurringGroup } from '@/types';
 
-/** 자동이체 목록: 이번 달 합계, 각 항목의 주기·계좌·다음 출금일 */
+type Row = RecurringListRow<Recurring, RecurringGroup>;
+
+/**
+ * 자동이체 목록: 이번 달 합계, 그룹별로 묶은 항목(주기·계좌·다음 출금일).
+ * 편집을 누르면 ≡ 손잡이를 끌어 순서를 바꾸고, 다른 그룹 머리글 아래로 옮기면 그 그룹이 된다
+ */
 export default function RecurringScreen() {
   const items = useRecurringStore((s) => s.items);
+  const reorder = useRecurringStore((s) => s.reorder);
+  const groups = useRecurringGroupStore((s) => s.groups);
   const accounts = useAccountStore((s) => s.accounts);
   const categories = useCategoryStore((s) => s.categories);
+  const [editing, setEditing] = useState(false);
 
   const accountName = useMemo(() => new Map(accounts.map((a) => [a.id, a.name])), [accounts]);
   const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
@@ -24,13 +45,61 @@ export default function RecurringScreen() {
   const total = monthTotal(items.filter((r) => r.type !== 'INCOME'), month);
   const incomeTotal = monthTotal(items.filter((r) => r.type === 'INCOME'), month);
 
-  const accountText = (r: (typeof items)[number]) =>
+  // 편집 중에는 빈 그룹도 보여야 그 그룹으로 끌어다 놓을 수 있다. 그룹이 없으면 머리글 없는 목록
+  const rows = useMemo(
+    () => flattenSections(groupRecurrings(items, groups, editing), groups.length > 0),
+    [items, groups, editing]
+  );
+  // 드래그 직후 저장이 끝나기 전까지 화면이 되돌아가지 않도록 순서를 로컬에 둔다
+  const [list, setList] = useState(rows);
+  useEffect(() => setList(rows), [rows]);
+
+  /** 머리글에 보여줄 그 그룹의 이번 달 합계. 머리글 아래에 지금 놓여 있는 항목 기준 */
+  const groupTotals = useMemo(() => {
+    const map = new Map<string, { out: number; income: number }>();
+    let members: Recurring[] = [];
+    let key: string | null = null;
+    const flush = () => {
+      if (key === null) return;
+      map.set(key, {
+        out: monthTotal(members.filter((r) => r.type !== 'INCOME'), month),
+        income: monthTotal(members.filter((r) => r.type === 'INCOME'), month),
+      });
+    };
+    for (const row of list) {
+      if (row.kind === 'header') {
+        flush();
+        key = row.key;
+        members = [];
+      } else members.push(row.item);
+    }
+    flush();
+    return map;
+  }, [list, month]);
+
+  const onReorder = ({ from, to }: ReorderableListReorderEvent) => {
+    const next = reorderItems(list, from, to);
+    setList(next);
+    reorder(readReorderedRows(next)).catch(console.error);
+  };
+
+  const accountText = (r: Recurring) =>
     r.type === 'TRANSFER'
       ? `${accountName.get(r.accountId) ?? '?'} → ${accountName.get(r.toAccountId ?? '') ?? '?'}`
       : accountName.get(r.accountId) ?? '?';
 
   return (
     <View style={styles.screen}>
+      <Stack.Screen
+        options={{
+          headerRight: () =>
+            items.length > 0 ? (
+              <Pressable onPress={() => setEditing((e) => !e)} hitSlop={8}>
+                <Text style={styles.headerBtn}>{editing ? '완료' : '편집'}</Text>
+              </Pressable>
+            ) : null,
+        }}
+      />
       <View style={styles.summary}>
         <View style={styles.summaryRow}>
           <Text style={styles.summaryLabel}>이번 달 자동이체</Text>
@@ -46,50 +115,26 @@ export default function RecurringScreen() {
         )}
       </View>
 
-      <FlatList
-        data={items}
-        keyExtractor={(r) => r.id}
-        renderItem={({ item }) => {
-          const next = nextOccurrence(item, today);
-          const c = item.categoryId ? categoryById.get(item.categoryId) : undefined;
-          return (
-            <Pressable
-              onPress={() => router.push({ pathname: '/recurring-form', params: { id: item.id } })}
-              style={({ pressed }) => [styles.row, pressed && { backgroundColor: Colors.surface }]}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={styles.name}>
-                  {c?.icon ? `${c.icon} ` : item.type === 'TRANSFER' ? '↔︎ ' : ''}
-                  {item.name}
-                </Text>
-                <Text style={styles.sub} numberOfLines={1}>
-                  {`${scheduleLabel(item)} · ${accountText(item)}`}
-                </Text>
-              </View>
-              <View style={styles.right}>
-                <Text
-                  style={[
-                    styles.amount,
-                    {
-                      color:
-                        item.type === 'EXPENSE'
-                          ? Colors.expense
-                          : item.type === 'INCOME'
-                            ? Colors.income
-                            : Colors.transfer,
-                    },
-                  ]}
-                >
-                  {item.type === 'INCOME' ? '+' : ''}
-                  {formatWon(item.amount)}
-                </Text>
-                <Text style={styles.next}>
-                  {next ? `다음 ${format(parseISO(next), 'M/d')}` : '종료'}
-                </Text>
-              </View>
-            </Pressable>
-          );
-        }}
+      <ReorderableList
+        data={list}
+        keyExtractor={(r) => r.key}
+        onReorder={onReorder}
+        renderItem={({ item: row }) =>
+          row.kind === 'header' ? (
+            <GroupHeader name={row.group?.name ?? '미분류'} totals={groupTotals.get(row.key)} />
+          ) : (
+            <RecurringRow
+              item={row.item}
+              editing={editing}
+              icon={
+                (row.item.categoryId ? categoryById.get(row.item.categoryId)?.icon : null) ??
+                (row.item.type === 'TRANSFER' ? '↔︎' : null)
+              }
+              sub={`${scheduleLabel(row.item)} · ${accountText(row.item)}`}
+              next={nextOccurrence(row.item, today)}
+            />
+          )
+        }
         ListEmptyComponent={
           <View style={styles.empty}>
             <Text style={styles.emptyText}>등록된 자동이체가 없습니다.</Text>
@@ -99,16 +144,99 @@ export default function RecurringScreen() {
       />
 
       <View style={styles.footer}>
-        <Pressable onPress={() => router.push('/recurring-form')} style={styles.addBtn}>
-          <Text style={styles.addText}>+ 자동이체 추가</Text>
-        </Pressable>
+        {editing ? (
+          <>
+            <Text style={styles.editHint}>
+              {groups.length > 0
+                ? '≡ 를 끌어 순서를 바꾸고, 다른 그룹 아래로 옮길 수 있어요.'
+                : '≡ 를 끌어 순서를 바꿀 수 있어요. 그룹을 만들면 묶어서 볼 수 있어요.'}
+            </Text>
+            <Pressable onPress={() => router.push('/recurring-groups')} style={styles.groupBtn}>
+              <Text style={styles.groupText}>그룹 관리</Text>
+            </Pressable>
+          </>
+        ) : (
+          <Pressable onPress={() => router.push('/recurring-form')} style={styles.addBtn}>
+            <Text style={styles.addText}>+ 자동이체 추가</Text>
+          </Pressable>
+        )}
       </View>
     </View>
   );
 }
 
+function GroupHeader({ name, totals }: { name: string; totals?: { out: number; income: number } }) {
+  return (
+    <View style={styles.groupHeader}>
+      <Text style={styles.groupName} numberOfLines={1}>
+        {name}
+      </Text>
+      {totals && totals.income > 0 && (
+        <Text style={[styles.groupTotal, { color: Colors.income }]}>+{formatWon(totals.income)}</Text>
+      )}
+      {totals && (totals.out > 0 || totals.income === 0) && (
+        <Text style={styles.groupTotal}>{formatWon(totals.out)}원</Text>
+      )}
+    </View>
+  );
+}
+
+function RecurringRow({
+  item,
+  editing,
+  icon,
+  sub,
+  next,
+}: {
+  item: Recurring;
+  editing: boolean;
+  icon: string | null;
+  sub: string;
+  next: string | null;
+}) {
+  const drag = useReorderableDrag();
+  const color =
+    item.type === 'EXPENSE' ? Colors.expense : item.type === 'INCOME' ? Colors.income : Colors.transfer;
+  return (
+    <Pressable
+      disabled={editing}
+      onPress={() => router.push({ pathname: '/recurring-form', params: { id: item.id } })}
+      style={({ pressed }) => [styles.row, pressed && { backgroundColor: Colors.surface }]}
+    >
+      <View style={{ flex: 1 }}>
+        <Text style={styles.name} numberOfLines={1}>
+          {icon ? `${icon} ` : ''}
+          {item.name}
+        </Text>
+        <Text style={styles.sub} numberOfLines={1}>
+          {sub}
+        </Text>
+      </View>
+      <View style={styles.right}>
+        <Text style={[styles.amount, { color }]}>
+          {item.type === 'INCOME' ? '+' : ''}
+          {formatWon(item.amount)}
+        </Text>
+        <Text style={styles.next}>{next ? `다음 ${format(parseISO(next), 'M/d')}` : '종료'}</Text>
+      </View>
+      {editing && (
+        <Pressable
+          onPressIn={drag}
+          hitSlop={10}
+          style={styles.handle}
+          accessibilityRole="button"
+          accessibilityLabel="순서 변경"
+        >
+          <Text style={styles.handleText}>≡</Text>
+        </Pressable>
+      )}
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.background },
+  headerBtn: { fontSize: 16, fontWeight: '600', color: Colors.primary },
   summary: {
     margin: 16,
     padding: 14,
@@ -119,6 +247,17 @@ const styles = StyleSheet.create({
   summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   summaryLabel: { fontSize: 14, fontWeight: '600', color: Colors.textSecondary },
   summaryValue: { fontSize: 18, fontWeight: '700', color: Colors.textPrimary },
+  // 내역의 날짜 줄과 같은 연한 초록 띠
+  groupHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    backgroundColor: Colors.primaryLight,
+  },
+  groupName: { flex: 1, fontSize: 14, fontWeight: '700', color: Colors.primaryDark },
+  groupTotal: { fontSize: 14, fontWeight: '700', color: Colors.primaryDark },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -126,20 +265,25 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: Colors.border,
+    backgroundColor: Colors.background,
   },
   name: { fontSize: 15, fontWeight: '600', color: Colors.textPrimary },
   sub: { marginTop: 2, fontSize: 12, color: Colors.textSecondary },
   right: { alignItems: 'flex-end', marginLeft: 12 },
   amount: { fontSize: 16, fontWeight: '700' },
   next: { marginTop: 2, fontSize: 12, color: Colors.textSecondary },
+  handle: { width: 36, height: 36, marginLeft: 8, alignItems: 'center', justifyContent: 'center' },
+  handleText: { fontSize: 22, color: Colors.textSecondary },
   empty: { alignItems: 'center', paddingTop: 60, gap: 8 },
   emptyText: { color: Colors.textSecondary, fontSize: 14, fontWeight: '600' },
   emptySub: { color: Colors.textSecondary, fontSize: 13, textAlign: 'center', lineHeight: 19 },
   footer: {
     padding: 16,
+    gap: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: Colors.border,
   },
+  editHint: { fontSize: 12, color: Colors.textSecondary, textAlign: 'center' },
   addBtn: {
     paddingVertical: 14,
     borderRadius: 10,
@@ -147,4 +291,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   addText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  groupBtn: {
+    paddingVertical: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    alignItems: 'center',
+  },
+  groupText: { color: Colors.primary, fontSize: 16, fontWeight: '700' },
 });

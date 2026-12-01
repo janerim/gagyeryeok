@@ -90,6 +90,10 @@ export default function RootLayout() {
             options={{ headerShown: true, title: '계좌 관리' }}
           />
           <Stack.Screen
+            name="settings/reset"
+            options={{ headerShown: true, title: '데이터 초기화' }}
+          />
+          <Stack.Screen
             name="settings/backup"
             options={{ headerShown: true, title: '백업 · 복원' }}
           />

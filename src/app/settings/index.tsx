@@ -6,6 +6,7 @@ const ITEMS = [
   { label: '카테고리 관리', path: '/settings/categories' },
   { label: '계좌 관리', path: '/settings/accounts' },
   { label: '백업 · 복원', path: '/settings/backup' },
+  { label: '데이터 초기화', path: '/settings/reset' },
 ] as const;
 
 export default function SettingsScreen() {

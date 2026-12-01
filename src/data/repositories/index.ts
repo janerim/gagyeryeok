@@ -3,6 +3,7 @@ import type { BackupRepository } from './BackupRepository';
 import type { CategoryRepository } from './CategoryRepository';
 import type { RecurringGroupRepository } from './RecurringGroupRepository';
 import type { RecurringRepository } from './RecurringRepository';
+import type { ResetRepository } from './ResetRepository';
 import type { RetrospectiveRepository } from './RetrospectiveRepository';
 import type { TransactionRepository } from './TransactionRepository';
 import { SqliteAccountRepository } from './SqliteAccountRepository';
@@ -10,6 +11,7 @@ import { SqliteBackupRepository } from './SqliteBackupRepository';
 import { SqliteCategoryRepository } from './SqliteCategoryRepository';
 import { SqliteRecurringGroupRepository } from './SqliteRecurringGroupRepository';
 import { SqliteRecurringRepository } from './SqliteRecurringRepository';
+import { SqliteResetRepository } from './SqliteResetRepository';
 import { SqliteRetrospectiveRepository } from './SqliteRetrospectiveRepository';
 import { SqliteTransactionRepository } from './SqliteTransactionRepository';
 
@@ -23,6 +25,7 @@ export const repositories: {
   category: CategoryRepository;
   recurring: RecurringRepository;
   recurringGroup: RecurringGroupRepository;
+  reset: ResetRepository;
   retrospective: RetrospectiveRepository;
   transaction: TransactionRepository;
 } = {
@@ -31,6 +34,7 @@ export const repositories: {
   category: new SqliteCategoryRepository(),
   recurring: new SqliteRecurringRepository(),
   recurringGroup: new SqliteRecurringGroupRepository(),
+  reset: new SqliteResetRepository(),
   retrospective: new SqliteRetrospectiveRepository(),
   transaction: new SqliteTransactionRepository(),
 };

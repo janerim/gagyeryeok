@@ -10,6 +10,7 @@ import {
   safetyBackupFileName,
   type Backup,
 } from '@/domain/backup';
+import type { ResetScope } from '@/domain/reset';
 import { useAccountStore } from './accountStore';
 import { useCategoryStore } from './categoryStore';
 import { useRecurringGroupStore } from './recurringGroupStore';
@@ -30,6 +31,8 @@ type BackupStore = {
   readSafetyBackup: (uri: string) => Promise<Backup>;
   /** 지금 데이터를 자동 백업한 뒤 전체를 교체한다. 실패하면 기존 데이터는 그대로다 */
   restore: (backup: Backup) => Promise<void>;
+  /** 지금 데이터를 자동 백업한 뒤 고른 범위를 초기화한다. 실패하면 기존 데이터는 그대로다 */
+  reset: (scope: ResetScope) => Promise<void>;
 };
 
 const safetyDir = () => new Directory(Paths.document, 'backups');
@@ -107,6 +110,17 @@ export const useBackupStore = create<BackupStore>((set) => ({
     set({ safetyBackups: listSafetyBackups() });
     await repositories.backup.restore(backup);
     // 여기부터는 복원이 이미 끝난 상태이므로 복원 실패로 보고하지 않는다
+    await reloadAll().catch(console.error);
+  },
+  reset: async (scope) => {
+    await useRecurringStore.getState().generateDue(); // 진행 중인 쓰기가 끝나길 기다린다
+    await saveSafetyBackup();
+    set({ safetyBackups: listSafetyBackups() });
+    const r = repositories.reset;
+    if (scope === 'TRANSACTIONS') await r.resetTransactions();
+    else if (scope === 'RECURRINGS') await r.resetRecurrings();
+    else if (scope === 'CATEGORIES') await r.resetCategories();
+    else await r.resetAll();
     await reloadAll().catch(console.error);
   },
 }));

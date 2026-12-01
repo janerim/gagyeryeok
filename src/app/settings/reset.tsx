@@ -54,9 +54,17 @@ const ALL: Item = {
   empty: () => false,
 };
 
+const FACTORY: Item = {
+  scope: 'FACTORY',
+  title: '앱 처음 상태로',
+  amount: (c) => `계좌 ${c.accounts}개 포함 모든 데이터`,
+  detail: '계좌까지 모두 지워 앱을 처음 설치했을 때로 되돌립니다. 기본 카테고리만 남습니다.',
+  empty: () => false,
+};
+
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** 데이터 초기화: 내역 / 자동이체 / 카테고리를 따로, 또는 한 번에. 지우기 전에 자동 백업한다 */
+/** 데이터 초기화: 내역 / 자동이체 / 카테고리를 따로, 한 번에, 또는 계좌까지 지워 처음 상태로. 지우기 전에 자동 백업한다 */
 export default function ResetScreen() {
   const reset = useBackupStore((s) => s.reset);
   const [counts, setCounts] = useState<ResetCounts | null>(null);
@@ -88,17 +96,23 @@ export default function ResetScreen() {
         { text: '취소', style: 'cancel' },
         { text: '초기화', style: 'destructive', onPress: onYes },
       ]);
+    const parts = ITEMS.map((i) => i.amount(counts)).join('\n');
     const summary =
       item.scope === 'ALL'
-        ? ITEMS.map((i) => i.amount(counts)).join('\n')
-        : item.amount(counts);
+        ? parts
+        : item.scope === 'FACTORY'
+          ? `계좌 ${counts.accounts}개\n${parts}`
+          : item.amount(counts);
+    const again: Partial<Record<ResetScope, [string, string]>> = {
+      ALL: ['정말 전체를 초기화할까요?', '내역, 자동이체, 카테고리가 모두 지워집니다.'],
+      FACTORY: ['정말 처음 상태로 되돌릴까요?', '계좌를 포함한 모든 데이터가 지워집니다.'],
+    };
+    const second = again[item.scope];
     ask(
-      `${item.title}할까요?`,
+      item.scope === 'FACTORY' ? '앱을 처음 상태로 되돌릴까요?' : `${item.title}할까요?`,
       `${summary}\n\n${item.detail}\n\n지금 데이터는 먼저 자동 백업됩니다.`,
-      // 전체 초기화는 한 번 더 묻는다
-      item.scope === 'ALL'
-        ? () => ask('정말 전체를 초기화할까요?', '내역, 자동이체, 카테고리가 모두 지워집니다.', () => run(item))
-        : () => run(item)
+      // 한 번에 많이 지우는 두 가지는 한 번 더 묻는다
+      second ? () => ask(second[0], second[1], () => run(item)) : () => run(item)
     );
   };
 
@@ -114,6 +128,7 @@ export default function ResetScreen() {
 
       <View style={styles.gap} />
       <ResetRow item={ALL} counts={counts} busy={busy} onPress={() => confirm(ALL)} strong />
+      <ResetRow item={FACTORY} counts={counts} busy={busy} onPress={() => confirm(FACTORY)} strong />
 
       {busy && <ActivityIndicator style={{ marginTop: 16 }} color={Colors.primary} />}
     </ScrollView>

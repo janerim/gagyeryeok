@@ -5,6 +5,7 @@ export type ResetCounts = {
   recurringGroups: number;
   /** 기본 카테고리로 되돌리면 지워질 카테고리 (직접 만든 것) */
   customCategories: number;
+  accounts: number; // 삭제되지 않은 계좌 (숨김 포함)
 };
 
 export interface ResetRepository {
@@ -20,4 +21,6 @@ export interface ResetRepository {
   resetCategories(): Promise<void>;
   /** 위 셋을 한 번에. 계좌는 남긴다 */
   resetAll(): Promise<void>;
+  /** 계좌까지 모두 지워 앱을 처음 설치한 상태로 만든다 */
+  resetFactory(): Promise<void>;
 }

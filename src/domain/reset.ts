@@ -1,7 +1,7 @@
 import type { Category, CategoryType } from '@/types';
 
-/** 초기화 단위. ALL 은 셋을 한 번에 (계좌는 남긴다) */
-export type ResetScope = 'TRANSACTIONS' | 'RECURRINGS' | 'CATEGORIES' | 'ALL';
+/** 초기화 단위. ALL 은 셋을 한 번에 (계좌는 남긴다), FACTORY 는 계좌까지 지워 처음 설치한 상태로 */
+export type ResetScope = 'TRANSACTIONS' | 'RECURRINGS' | 'CATEGORIES' | 'ALL' | 'FACTORY';
 
 export type DefaultCategory = { name: string; type: CategoryType; icon: string };
 

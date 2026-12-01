@@ -120,7 +120,8 @@ export const useBackupStore = create<BackupStore>((set) => ({
     if (scope === 'TRANSACTIONS') await r.resetTransactions();
     else if (scope === 'RECURRINGS') await r.resetRecurrings();
     else if (scope === 'CATEGORIES') await r.resetCategories();
-    else await r.resetAll();
+    else if (scope === 'ALL') await r.resetAll();
+    else await r.resetFactory();
     await reloadAll().catch(console.error);
   },
 }));

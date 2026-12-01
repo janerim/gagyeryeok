@@ -88,6 +88,7 @@ export class SqliteResetRepository implements ResetRepository {
       recurrings: await count('SELECT COUNT(*) AS n FROM recurring WHERE deleted_at IS NULL'),
       recurringGroups: await count('SELECT COUNT(*) AS n FROM recurring_group WHERE deleted_at IS NULL'),
       customCategories: planFor(await listCategories(db)).remove.length,
+      accounts: await count('SELECT COUNT(*) AS n FROM account WHERE deleted_at IS NULL'),
     };
   }
 
@@ -114,5 +115,12 @@ export class SqliteResetRepository implements ResetRepository {
   resetAll(): Promise<void> {
     // 자동이체를 먼저 지워야 거래를 흔적 없이 지울 수 있다
     return this.run(recurrings, transactions, categories);
+  }
+
+  resetFactory(): Promise<void> {
+    // 거래와 자동이체가 모두 없어진 뒤라 계좌를 참조하는 것이 남지 않는다
+    return this.run(recurrings, transactions, categories, async (db) => {
+      await db.runAsync('DELETE FROM account');
+    });
   }
 }

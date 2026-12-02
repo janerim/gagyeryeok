@@ -32,6 +32,8 @@ export default function RecurringScreen() {
   const items = useRecurringStore((s) => s.items);
   const reorder = useRecurringStore((s) => s.reorder);
   const groups = useRecurringGroupStore((s) => s.groups);
+  const collapsed = useRecurringGroupStore((s) => s.collapsed);
+  const toggleCollapsed = useRecurringGroupStore((s) => s.toggleCollapsed);
   const accounts = useAccountStore((s) => s.accounts);
   const categories = useCategoryStore((s) => s.categories);
   const [editing, setEditing] = useState(false);
@@ -50,13 +52,26 @@ export default function RecurringScreen() {
     () => flattenSections(groupRecurrings(items, groups, editing), groups.length > 0),
     [items, groups, editing]
   );
+  // 접어 둔 그룹의 항목은 감춘다. 편집 중에는 끌어다 놓을 수 있게 전부 편다
+  const visibleRows = useMemo(() => {
+    if (editing) return rows;
+    const out: Row[] = [];
+    let hidden = false;
+    for (const row of rows) {
+      if (row.kind === 'header') {
+        hidden = !!collapsed[row.key];
+        out.push(row);
+      } else if (!hidden) out.push(row);
+    }
+    return out;
+  }, [rows, editing, collapsed]);
   // 드래그 직후 저장이 끝나기 전까지 화면이 되돌아가지 않도록 순서를 로컬에 둔다
-  const [list, setList] = useState(rows);
-  useEffect(() => setList(rows), [rows]);
+  const [list, setList] = useState(visibleRows);
+  useEffect(() => setList(visibleRows), [visibleRows]);
 
-  /** 머리글에 보여줄 그 그룹의 이번 달 합계. 머리글 아래에 지금 놓여 있는 항목 기준 */
+  /** 머리글에 보여줄 그 그룹의 이번 달 합계와 개수. 편집 중에는 머리글 아래에 지금 놓여 있는 항목 기준 */
   const groupTotals = useMemo(() => {
-    const map = new Map<string, { out: number; income: number }>();
+    const map = new Map<string, { out: number; income: number; count: number }>();
     let members: Recurring[] = [];
     let key: string | null = null;
     const flush = () => {
@@ -64,9 +79,10 @@ export default function RecurringScreen() {
       map.set(key, {
         out: monthTotal(members.filter((r) => r.type !== 'INCOME'), month),
         income: monthTotal(members.filter((r) => r.type === 'INCOME'), month),
+        count: members.length,
       });
     };
-    for (const row of list) {
+    for (const row of editing ? list : rows) {
       if (row.kind === 'header') {
         flush();
         key = row.key;
@@ -75,7 +91,7 @@ export default function RecurringScreen() {
     }
     flush();
     return map;
-  }, [list, month]);
+  }, [editing, list, rows, month]);
 
   const onReorder = ({ from, to }: ReorderableListReorderEvent) => {
     const next = reorderItems(list, from, to);
@@ -121,7 +137,12 @@ export default function RecurringScreen() {
         onReorder={onReorder}
         renderItem={({ item: row }) =>
           row.kind === 'header' ? (
-            <GroupHeader name={row.group?.name ?? '미분류'} totals={groupTotals.get(row.key)} />
+            <GroupHeader
+              name={row.group?.name ?? '미분류'}
+              totals={groupTotals.get(row.key)}
+              collapsed={!editing && !!collapsed[row.key]}
+              onPress={editing ? undefined : () => toggleCollapsed(row.key)}
+            />
           ) : (
             <RecurringRow
               item={row.item}
@@ -165,11 +186,30 @@ export default function RecurringScreen() {
   );
 }
 
-function GroupHeader({ name, totals }: { name: string; totals?: { out: number; income: number } }) {
+function GroupHeader({
+  name,
+  totals,
+  collapsed,
+  onPress,
+}: {
+  name: string;
+  totals?: { out: number; income: number; count: number };
+  collapsed: boolean;
+  /** 없으면(편집 중) 누를 수 없다 */
+  onPress?: () => void;
+}) {
   return (
-    <View style={styles.groupHeader}>
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      style={({ pressed }) => [styles.groupHeader, pressed && { opacity: 0.7 }]}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: !collapsed }}
+    >
+      {onPress && <Text style={styles.groupChevron}>{collapsed ? '▸' : '▾'}</Text>}
       <Text style={styles.groupName} numberOfLines={1}>
         {name}
+        {collapsed && totals ? <Text style={styles.groupCount}>  {totals.count}개</Text> : null}
       </Text>
       {totals && totals.income > 0 && (
         <Text style={[styles.groupTotal, { color: Colors.income }]}>+{formatWon(totals.income)}</Text>
@@ -177,7 +217,7 @@ function GroupHeader({ name, totals }: { name: string; totals?: { out: number; i
       {totals && (totals.out > 0 || totals.income === 0) && (
         <Text style={styles.groupTotal}>{formatWon(totals.out)}원</Text>
       )}
-    </View>
+    </Pressable>
   );
 }
 
@@ -256,7 +296,9 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     backgroundColor: Colors.primaryLight,
   },
+  groupChevron: { fontSize: 12, color: Colors.primaryDark, width: 12 },
   groupName: { flex: 1, fontSize: 14, fontWeight: '700', color: Colors.primaryDark },
+  groupCount: { fontSize: 12, fontWeight: '600', color: Colors.textSecondary },
   groupTotal: { fontSize: 14, fontWeight: '700', color: Colors.primaryDark },
   row: {
     flexDirection: 'row',

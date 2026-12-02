@@ -244,6 +244,32 @@ export default function TransactionFormScreen() {
           />
         </Field>
 
+        {type === 'EXPENSE' && (
+          <Field label="구매 리뷰 (선택)">
+            <View style={styles.chips}>
+              {NECESSITIES.map((n) => (
+                <Chip
+                  key={n}
+                  label={`${NECESSITY_LABELS[n]} 구매`}
+                  selected={n === necessity}
+                  // 다시 누르면 표시를 지운다
+                  onPress={() => setNecessity(n === necessity ? null : n)}
+                  color={n === 'IMPULSE' ? Colors.impulse : Colors.primary}
+                />
+              ))}
+            </View>
+            <TextInput
+              style={inputStyle}
+              value={review}
+              onChangeText={setReview}
+              placeholder="한 줄 리뷰. 예: 없어도 됐다, 잘 샀다"
+              placeholderTextColor={Colors.textSecondary}
+              returnKeyType="done"
+              maxLength={100}
+            />
+          </Field>
+        )}
+
         {type !== 'TRANSFER' && (
           <Field label="카테고리">
             <View style={styles.chips}>
@@ -285,32 +311,6 @@ export default function TransactionFormScreen() {
         <Field label="날짜" inline>
           <DateStepper value={date} onChange={setDate} />
         </Field>
-
-        {type === 'EXPENSE' && (
-          <Field label="구매 리뷰 (선택)">
-            <View style={styles.chips}>
-              {NECESSITIES.map((n) => (
-                <Chip
-                  key={n}
-                  label={`${NECESSITY_LABELS[n]} 구매`}
-                  selected={n === necessity}
-                  // 다시 누르면 표시를 지운다
-                  onPress={() => setNecessity(n === necessity ? null : n)}
-                  color={n === 'IMPULSE' ? Colors.impulse : Colors.primary}
-                />
-              ))}
-            </View>
-            <TextInput
-              style={inputStyle}
-              value={review}
-              onChangeText={setReview}
-              placeholder="한 줄 리뷰. 예: 없어도 됐다, 잘 샀다"
-              placeholderTextColor={Colors.textSecondary}
-              returnKeyType="done"
-              maxLength={100}
-            />
-          </Field>
-        )}
       </ScrollView>
 
       <FormFooter

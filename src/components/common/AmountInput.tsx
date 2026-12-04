@@ -43,6 +43,7 @@ const styles = StyleSheet.create({
   boxLarge: { borderWidth: 0, borderBottomWidth: 2, borderColor: Colors.primary, borderRadius: 0 },
   input: {
     flex: 1,
+    minWidth: 0, // 좁은 칸(예산의 카테고리 줄)에서도 상자 밖으로 밀려나지 않게
     paddingVertical: 10,
     fontSize: 15,
     color: Colors.textPrimary,

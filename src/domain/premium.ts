@@ -21,6 +21,7 @@ export function canViewRetro(premium: boolean, type: RetroPeriodType, isCurrent:
 
 /** 구매 화면에 보여 주는 프리미엄 기능 */
 export const PREMIUM_FEATURES: { title: string; desc: string }[] = [
+  { title: '예산', desc: '한 달·카테고리별 예산을 세우고 남은 돈과 하루에 쓸 수 있는 돈 보기' },
   { title: '회고 전체', desc: '지난 주·월간 회고, 충동 구매 패턴, 남긴 리뷰 모아 보기, 회고 메모' },
   { title: '한 줄 리뷰', desc: '지출마다 왜 샀는지, 잘 샀는지 한 줄로 남기기' },
   { title: '자동이체 무제한', desc: `무료는 ${FREE_RECURRING_LIMIT}개까지. 구독이 많아도 전부 등록` },

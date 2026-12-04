@@ -13,12 +13,15 @@ import { DaySheet } from '@/components/transaction/DaySheet';
 import { repositories } from '@/data/repositories';
 import { computeBalance, type AccountSums } from '@/domain/balance';
 import { sheetShift } from '@/domain/calendar';
+import { budgetStatus, dailyAllowance } from '@/domain/budget';
 import { homeBalance } from '@/domain/homeBalance';
 import { formatWon, formatWonShort } from '@/domain/money';
 import { scheduledByDate } from '@/domain/recurring';
 import { dailyTotals, sumTotals } from '@/domain/stats';
 import { selectHomeAccount, useAccountStore } from '@/store/accountStore';
+import { useBudgetStore } from '@/store/budgetStore';
 import { useCategoryStore } from '@/store/categoryStore';
+import { usePremiumStore } from '@/store/premiumStore';
 import { useRecurringStore } from '@/store/recurringStore';
 import { useTransactionStore } from '@/store/transactionStore';
 
@@ -29,6 +32,8 @@ export default function CalendarScreen() {
   const homeAccount = useAccountStore(selectHomeAccount);
   const categories = useCategoryStore((s) => s.categories);
   const recurrings = useRecurringStore((s) => s.items);
+  const budgets = useBudgetStore((s) => s.budgets);
+  const isPremium = usePremiumStore((s) => s.isPremium);
   const [selected, setSelected] = useState<string | null>(null);
   // 시트를 닫은 뒤에도 달력에 남겨 두는 마지막으로 누른 날짜
   const [lastPressed, setLastPressed] = useState<string | undefined>();
@@ -90,6 +95,13 @@ export default function CalendarScreen() {
     const balance = computeBalance(homeAccount.initialBalance, sums.get(homeAccount.id));
     return homeBalance(homeAccount.id, balance, upcoming, today);
   }, [homeAccount, recurrings, sums, today]);
+
+  // 한 달 예산의 남은 돈. 이번 달을 보고 있을 때만 (지난달 달력에 지금 예산을 얹으면 헷갈린다)
+  const budgetLine = useMemo(() => {
+    if (!isPremium || month !== today.slice(0, 7)) return null;
+    const total = budgetStatus(budgets, items, new Set()).total;
+    return total && { ...total, allowance: dailyAllowance(total.remaining, month, today) };
+  }, [isPremium, budgets, items, month, today]);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -161,6 +173,23 @@ export default function CalendarScreen() {
                 {home.daysLeft}일 남음 · 하루 {formatWonShort(home.perDay)}
               </Text>
             </View>
+          </Pressable>
+        )}
+
+        {budgetLine && (
+          <Pressable
+            onPress={() => router.navigate('/stats')}
+            style={({ pressed }) => [styles.budget, pressed && { opacity: 0.7 }]}
+          >
+            <Text style={styles.budgetText}>
+              {budgetLine.over ? '예산 초과 ' : '예산 남음 '}
+              <Text style={[styles.budgetAmount, budgetLine.over && { color: Colors.impulse }]}>
+                {formatWon(Math.abs(budgetLine.remaining))}원
+              </Text>
+            </Text>
+            {budgetLine.allowance && (
+              <Text style={styles.budgetSub}>하루 {formatWonShort(budgetLine.allowance.perDay)}</Text>
+            )}
           </Pressable>
         )}
 
@@ -301,6 +330,20 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primaryLight,
     gap: 2,
   },
+  budget: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    marginHorizontal: 16,
+    marginBottom: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: Colors.surface,
+  },
+  budgetText: { fontSize: 13, fontWeight: '600', color: Colors.textSecondary },
+  budgetAmount: { fontSize: 15, fontWeight: '800', color: Colors.textPrimary },
+  budgetSub: { fontSize: 12, color: Colors.textSecondary },
   homeRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   homeLine: { fontSize: 13, fontWeight: '600', color: Colors.primaryDark },
   homeAvailable: { fontSize: 17, fontWeight: '800' },

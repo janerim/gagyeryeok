@@ -81,6 +81,12 @@ export type Retrospective = {
   updatedAt: string;
 };
 
+/** 매달 같은 금액으로 적용되는 예산. categoryId 가 null 이면 한 달 전체 지출 예산 */
+export type Budget = {
+  categoryId: string | null;
+  amount: number;
+};
+
 export type RecurringType = 'EXPENSE' | 'INCOME' | 'TRANSFER';
 export type RecurringCycle = 'WEEKLY' | 'MONTHLY' | 'YEARLY';
 

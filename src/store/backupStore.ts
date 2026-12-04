@@ -12,6 +12,7 @@ import {
 } from '@/domain/backup';
 import type { ResetScope } from '@/domain/reset';
 import { useAccountStore } from './accountStore';
+import { useBudgetStore } from './budgetStore';
 import { useCategoryStore } from './categoryStore';
 import { useRecurringGroupStore } from './recurringGroupStore';
 import { useRecurringStore } from './recurringStore';
@@ -69,6 +70,7 @@ const readBackup = async (file: File) =>
 async function reloadAll(): Promise<void> {
   await Promise.all([
     useAccountStore.getState().load(),
+    useBudgetStore.getState().load(),
     useCategoryStore.getState().load(),
     useRecurringStore.getState().load(),
     useRecurringGroupStore.getState().load(),

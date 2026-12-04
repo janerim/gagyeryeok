@@ -118,9 +118,9 @@ App Store Connect 에 그대로 붙여 넣는 텍스트다. 형식과 문장은 
 | 카테고리 (기본) | 금융 |
 | 카테고리 (보조) | 라이프스타일 |
 | 연령 등급 | 4+ |
-| 가격 | 무료 |
+| 가격 | 무료 + 인앱 결제 (프리미엄, 비소모성 1회 결제. 상품 ID `com.ryubi.gagyeryeok.premium`, 가격 미정: 3,900원 또는 4,900원) |
 | 언어 | 한국어만 |
-| App Privacy | **데이터를 수집하지 않음** — 서버가 없고 분석 도구도 없다 |
+| App Privacy | **데이터를 수집하지 않음** — 서버가 없고 분석 도구도 없다. 인앱 결제는 Apple 이 처리하고 개발자가 구매 정보를 받지 않으므로 그대로다 |
 | 개인정보 처리방침 URL | `docs/privacy.md` → `https://janerim.github.io/gagyeryeok/privacy` |
 | 지원 URL (필수) | `docs/support.md` → `https://janerim.github.io/gagyeryeok/support` |
 | 마케팅 URL | 비워 둔다. 홍보용 랜딩 페이지가 없다 |

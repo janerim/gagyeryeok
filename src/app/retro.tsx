@@ -10,6 +10,9 @@ import { TransactionRow } from '@/components/transaction/TransactionRow';
 import { repositories } from '@/data/repositories';
 import { formatWon } from '@/domain/money';
 import { WEEKDAY_NAMES } from '@/domain/recurring';
+import { PremiumLock } from '@/components/common/PremiumLock';
+import { canViewRetro } from '@/domain/premium';
+import { usePremiumStore } from '@/store/premiumStore';
 import { compareText, retroPeriod, shiftRetroPeriod, summarizeRetro } from '@/domain/retro';
 import { useKeyboardInset } from '@/hooks/useKeyboardInset';
 import { useAccountStore } from '@/store/accountStore';
@@ -90,6 +93,9 @@ export default function RetroScreen() {
   const dirty = note.trim() !== savedNote;
   const isCurrent = period.key === retroPeriod(period.type, today).key;
   const periodName = period.type === 'WEEK' ? '주' : '달';
+  const isPremium = usePremiumStore((s) => s.isPremium);
+  // 무료: 이번 주 요약과 표시 안 한 지출까지. 지난 주기·월간, 패턴·리뷰 모음·메모는 프리미엄
+  const canView = canViewRetro(isPremium, period.type, isCurrent);
 
   /** 쓰던 메모가 있으면 버릴지 묻고 주기를 바꾼다 */
   const changePeriod = (next: typeof period) => {
@@ -187,6 +193,14 @@ export default function RetroScreen() {
           )}
         </View>
 
+        {!canView && (
+          <PremiumLock
+            title={period.type === 'MONTH' ? '월간 회고' : '지난 주 회고'}
+            desc="무료는 이번 주 회고 요약까지 볼 수 있어요. 지난 주와 월간 회고는 프리미엄에서 열립니다."
+          />
+        )}
+
+        {canView && (
         <View style={styles.card}>
           <View style={styles.cardRow}>
             <Text style={styles.cardLabel}>지출</Text>
@@ -212,8 +226,16 @@ export default function RetroScreen() {
             <Text style={styles.cardValue}>{formatWon(summary.needed.amount)}원</Text>
           </View>
         </View>
+        )}
 
-        {summary.impulse.count > 0 && (
+        {canView && !isPremium && (
+          <PremiumLock
+            title="충동 구매 패턴과 리뷰 모아 보기"
+            desc="어디에, 무슨 요일에 충동 구매가 많았는지와 남긴 리뷰, 회고 메모는 프리미엄에서 열립니다."
+          />
+        )}
+
+        {isPremium && summary.impulse.count > 0 && (
           <View>
             <Text style={styles.sectionTitle}>충동 구매가 많았던 곳</Text>
             {summary.impulseByCategory.slice(0, 3).map((c) => (
@@ -233,6 +255,7 @@ export default function RetroScreen() {
           </View>
         )}
 
+        {isPremium && (
         <View>
           <Text style={styles.sectionTitle}>남긴 리뷰</Text>
           {summary.reviewed.length === 0 && (
@@ -251,8 +274,9 @@ export default function RetroScreen() {
             ))}
           </View>
         </View>
+        )}
 
-        {summary.unmarked.length > 0 && (
+        {canView && summary.unmarked.length > 0 && (
           <View>
             <Text style={styles.sectionTitle}>아직 표시하지 않은 지출 {summary.unmarked.length}건</Text>
             <Text style={styles.sectionHint}>눌러서 필수·충동을 표시할 수 있어요.</Text>
@@ -271,6 +295,7 @@ export default function RetroScreen() {
           </View>
         )}
 
+        {isPremium && (
         <View>
           <Text style={styles.sectionTitle}>회고 메모</Text>
           <TextInput
@@ -285,6 +310,7 @@ export default function RetroScreen() {
           />
           {!dirty && savedNote !== '' && <Text style={styles.saved}>저장됨</Text>}
         </View>
+        )}
       </ScrollView>
 
       {(dirty || keyboard.bottom > 0) && (

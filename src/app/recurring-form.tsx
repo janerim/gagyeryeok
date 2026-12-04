@@ -22,6 +22,9 @@ import { useKeyboardInset } from '@/hooks/useKeyboardInset';
 import { selectVisibleAccounts, useAccountStore } from '@/store/accountStore';
 import { selectActiveCategories, useCategoryStore } from '@/store/categoryStore';
 import { useRecurringGroupStore } from '@/store/recurringGroupStore';
+import { PremiumLock } from '@/components/common/PremiumLock';
+import { canAddRecurring, FREE_RECURRING_LIMIT } from '@/domain/premium';
+import { usePremiumStore } from '@/store/premiumStore';
 import { useRecurringStore } from '@/store/recurringStore';
 import type { RecurringCycle, RecurringInput, RecurringType, Transaction } from '@/types';
 
@@ -66,6 +69,8 @@ export default function RecurringFormScreen() {
   const [startDate, setStartDate] = useState(today);
   const groups = useRecurringGroupStore((s) => s.groups);
   const [groupId, setGroupId] = useState<string | null>(null);
+  const isPremium = usePremiumStore((s) => s.isPremium);
+  const recurringCount = useRecurringStore((s) => s.items.length);
   const [saving, setSaving] = useState(false);
   const [source, setSource] = useState<Transaction | null>(null);
   const keyboard = useKeyboardInset();
@@ -157,6 +162,16 @@ export default function RecurringFormScreen() {
       return Alert.alert('카테고리를 선택해 주세요');
     }
     if (!validDay) return Alert.alert(`${dayLabel}은 1~31 사이로 입력해 주세요`);
+    if (!isEdit && !canAddRecurring(isPremium, recurringCount)) {
+      return Alert.alert(
+        `무료는 자동이체 ${FREE_RECURRING_LIMIT}개까지`,
+        '프리미엄에서는 제한 없이 등록할 수 있어요.',
+        [
+          { text: '닫기', style: 'cancel' },
+          { text: '프리미엄 보기', onPress: () => router.push('/premium') },
+        ]
+      );
+    }
 
     const input: RecurringInput = {
       name: name.trim(),
@@ -368,7 +383,8 @@ export default function RecurringFormScreen() {
         </Field>
 
         <Field label="그룹 (선택)">
-          <View style={styles.chips}>
+          {!isPremium && <PremiumLock compact title="자동이체를 그룹으로 묶기" />}
+          <View style={[styles.chips, !isPremium && { display: 'none' }]}>
             {groups.map((g) => (
               <Chip
                 key={g.id}

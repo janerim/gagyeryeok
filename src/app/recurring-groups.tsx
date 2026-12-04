@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import ReorderableList, {
   reorderItems,
@@ -10,6 +10,7 @@ import ReorderableList, {
 import { Colors } from '@/constants/colors';
 import { inputStyle } from '@/components/common/Field';
 import { useKeyboardInset } from '@/hooks/useKeyboardInset';
+import { usePremiumStore } from '@/store/premiumStore';
 import { useRecurringGroupStore } from '@/store/recurringGroupStore';
 import { useRecurringStore } from '@/store/recurringStore';
 import type { RecurringGroup } from '@/types';
@@ -19,6 +20,7 @@ export default function RecurringGroupsScreen() {
   const { groups, add, rename, remove, reorder } = useRecurringGroupStore();
   const recurrings = useRecurringStore((s) => s.items);
   const [editing, setEditing] = useState(false);
+  const isPremium = usePremiumStore((s) => s.isPremium);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [newName, setNewName] = useState('');
   const keyboard = useKeyboardInset();
@@ -32,6 +34,7 @@ export default function RecurringGroupsScreen() {
   const onAdd = async () => {
     const name = newName.trim();
     if (!name) return;
+    if (!isPremium) return router.push('/premium');
     if (taken(name)) return Alert.alert('같은 이름의 그룹이 있습니다');
     try {
       await add(name);

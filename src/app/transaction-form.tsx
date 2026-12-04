@@ -29,6 +29,8 @@ import { selectVisibleAccounts, useAccountStore } from '@/store/accountStore';
 import { useCategoryStore } from '@/store/categoryStore';
 import { useRecurringStore } from '@/store/recurringStore';
 import { useTransactionStore } from '@/store/transactionStore';
+import { PremiumLock } from '@/components/common/PremiumLock';
+import { usePremiumStore } from '@/store/premiumStore';
 import type { Account, Necessity, TransactionInput, TransactionType } from '@/types';
 
 const TYPE_COLOR: Record<TransactionType, string> = {
@@ -56,6 +58,7 @@ export default function TransactionFormScreen() {
   // 지출을 돌아보는 표시(필수/충동)와 한 줄 리뷰. 지출에만 저장된다
   const [necessity, setNecessity] = useState<Necessity | null>(null);
   const [review, setReview] = useState('');
+  const isPremium = usePremiumStore((s) => s.isPremium);
   const [saving, setSaving] = useState(false);
   const [recurringId, setRecurringId] = useState<string | null>(null);
   const [linkPicker, setLinkPicker] = useState(false);
@@ -300,15 +303,19 @@ export default function TransactionFormScreen() {
                 />
               ))}
             </View>
-            <TextInput
-              style={inputStyle}
-              value={review}
-              onChangeText={setReview}
-              placeholder="한 줄 리뷰. 예: 없어도 됐다, 잘 샀다"
-              placeholderTextColor={Colors.textSecondary}
-              returnKeyType="done"
-              maxLength={100}
-            />
+            {isPremium ? (
+              <TextInput
+                style={inputStyle}
+                value={review}
+                onChangeText={setReview}
+                placeholder="한 줄 리뷰. 예: 없어도 됐다, 잘 샀다"
+                placeholderTextColor={Colors.textSecondary}
+                returnKeyType="done"
+                maxLength={100}
+              />
+            ) : (
+              <PremiumLock compact title="한 줄 리뷰 남기기" />
+            )}
           </Field>
         )}
       </ScrollView>

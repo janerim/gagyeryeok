@@ -18,6 +18,8 @@ import {
 } from '@/domain/recurringGroups';
 import { useAccountStore } from '@/store/accountStore';
 import { useCategoryStore } from '@/store/categoryStore';
+import { canAddRecurring, FREE_RECURRING_LIMIT } from '@/domain/premium';
+import { usePremiumStore } from '@/store/premiumStore';
 import { useRecurringGroupStore } from '@/store/recurringGroupStore';
 import { useRecurringStore } from '@/store/recurringStore';
 import type { Recurring, RecurringGroup } from '@/types';
@@ -35,6 +37,7 @@ export default function RecurringScreen() {
   const accounts = useAccountStore((s) => s.accounts);
   const categories = useCategoryStore((s) => s.categories);
   const [editing, setEditing] = useState(false);
+  const isPremium = usePremiumStore((s) => s.isPremium);
 
   const accountName = useMemo(() => new Map(accounts.map((a) => [a.id, a.name])), [accounts]);
   const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
@@ -151,14 +154,30 @@ export default function RecurringScreen() {
                 ? '≡ 를 끌어 순서를 바꾸고, 다른 그룹 아래로 옮길 수 있어요.'
                 : '≡ 를 끌어 순서를 바꿀 수 있어요. 그룹을 만들면 묶어서 볼 수 있어요.'}
             </Text>
-            <Pressable onPress={() => router.push('/recurring-groups')} style={styles.groupBtn}>
-              <Text style={styles.groupText}>그룹 관리</Text>
+            <Pressable
+              onPress={() => router.push(isPremium ? '/recurring-groups' : '/premium')}
+              style={styles.groupBtn}
+            >
+              <Text style={styles.groupText}>{isPremium ? '그룹 관리' : '그룹 관리 · 프리미엄'}</Text>
             </Pressable>
           </>
         ) : (
-          <Pressable onPress={() => router.push('/recurring-form')} style={styles.addBtn}>
-            <Text style={styles.addText}>+ 자동이체 추가</Text>
-          </Pressable>
+          <>
+            {!isPremium && (
+              <Text style={styles.editHint}>
+                무료는 {FREE_RECURRING_LIMIT}개까지 등록할 수 있어요 ({Math.min(items.length, FREE_RECURRING_LIMIT)}/
+                {FREE_RECURRING_LIMIT})
+              </Text>
+            )}
+            <Pressable
+              onPress={() => router.push(canAddRecurring(isPremium, items.length) ? '/recurring-form' : '/premium')}
+              style={styles.addBtn}
+            >
+              <Text style={styles.addText}>
+                {canAddRecurring(isPremium, items.length) ? '+ 자동이체 추가' : '프리미엄으로 더 등록하기'}
+              </Text>
+            </Pressable>
+          </>
         )}
       </View>
     </View>

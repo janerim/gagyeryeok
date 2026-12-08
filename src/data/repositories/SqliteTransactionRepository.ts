@@ -16,6 +16,7 @@ type Row = {
   recurring_id: string | null;
   necessity: Necessity | null;
   review: string | null;
+  exclude_from_spending: number;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
@@ -33,6 +34,7 @@ const toTransaction = (r: Row): Transaction => ({
   recurringId: r.recurring_id,
   necessity: r.necessity,
   review: r.review,
+  excludeFromSpending: r.exclude_from_spending === 1,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
   deletedAt: r.deleted_at,
@@ -83,11 +85,12 @@ export class SqliteTransactionRepository implements TransactionRepository {
     const now = nowISO();
     const id = randomUUID();
     const { necessity, review } = reviewOf(input);
+    const excludeFromSpending = input.type === 'EXPENSE' && input.excludeFromSpending === true;
     await db.runAsync(
       `INSERT INTO "transaction"
          (id, type, amount, date, account_id, to_account_id, category_id, memo, recurring_id,
-          necessity, review, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          necessity, review, exclude_from_spending, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       input.type,
       input.amount,
@@ -99,6 +102,7 @@ export class SqliteTransactionRepository implements TransactionRepository {
       recurringId ?? null,
       necessity,
       review,
+      excludeFromSpending ? 1 : 0,
       now,
       now
     );
@@ -108,6 +112,7 @@ export class SqliteTransactionRepository implements TransactionRepository {
       recurringId: recurringId ?? null,
       necessity,
       review,
+      excludeFromSpending,
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
@@ -125,6 +130,7 @@ export class SqliteTransactionRepository implements TransactionRepository {
            category_id = ?, memo = ?,
            necessity = CASE WHEN ? THEN necessity ELSE ? END,
            review = CASE WHEN ? THEN review ELSE ? END,
+           exclude_from_spending = COALESCE(?, exclude_from_spending),
            updated_at = ?
        WHERE id = ?`,
       input.type,
@@ -138,6 +144,7 @@ export class SqliteTransactionRepository implements TransactionRepository {
       necessity,
       keep ? 1 : 0,
       review,
+      input.excludeFromSpending === undefined ? null : input.excludeFromSpending ? 1 : 0,
       nowISO(),
       id
     );
@@ -158,9 +165,11 @@ export class SqliteTransactionRepository implements TransactionRepository {
     await db.runAsync(
       `UPDATE "transaction"
        SET recurring_id = ?,
+           exclude_from_spending = COALESCE((SELECT exclude_from_spending FROM recurring WHERE id = ?), 0),
            unlinked_recurring_id = CASE WHEN unlinked_recurring_id = ? THEN NULL ELSE unlinked_recurring_id END,
            updated_at = ?
        WHERE id = ?`,
+      recurringId,
       recurringId,
       recurringId,
       nowISO(),
@@ -168,11 +177,23 @@ export class SqliteTransactionRepository implements TransactionRepository {
     );
   }
 
+  async setExcludedByRecurring(recurringId: string, excluded: boolean): Promise<void> {
+    const db = await getDB();
+    await db.runAsync(
+      `UPDATE "transaction" SET exclude_from_spending = ?, updated_at = ?
+       WHERE recurring_id = ? AND exclude_from_spending <> ?`,
+      excluded ? 1 : 0,
+      nowISO(),
+      recurringId,
+      excluded ? 1 : 0
+    );
+  }
+
   async unlinkFromRecurring(id: string): Promise<void> {
     const db = await getDB();
     await db.runAsync(
       `UPDATE "transaction"
-       SET unlinked_recurring_id = recurring_id, recurring_id = NULL, updated_at = ?
+       SET unlinked_recurring_id = recurring_id, recurring_id = NULL, exclude_from_spending = 0, updated_at = ?
        WHERE id = ? AND recurring_id IS NOT NULL`,
       nowISO(),
       id

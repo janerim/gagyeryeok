@@ -55,6 +55,8 @@ export type Transaction = Audit & {
   recurringId: string | null;
   necessity: Necessity | null; // 지출만
   review: string | null; // 지출만. 구매를 돌아본 한 줄
+  /** 지출 합계(달력·통계·예산·회고)에서 뺀다. 자동이체의 설정을 따라간다. 잔액에는 그대로 반영 */
+  excludeFromSpending: boolean;
 };
 
 export type TransactionInput = {
@@ -68,6 +70,8 @@ export type TransactionInput = {
   /** 생략하면 수정할 때 기존 값을 그대로 둔다 (자동이체가 거래를 고칠 때 리뷰를 지우지 않도록) */
   necessity?: Necessity | null;
   review?: string | null;
+  /** 생략하면 새 거래는 false, 수정은 기존 값을 그대로 둔다 */
+  excludeFromSpending?: boolean;
 };
 
 /** 회고 주기. 주간은 월요일~일요일 */
@@ -104,6 +108,8 @@ export type Recurring = Audit & {
   startDate: string; // YYYY-MM-DD
   endDate: string | null;
   groupId: string | null; // 자동이체 목록에서 묶는 그룹. 없으면 미분류
+  /** 지출형만: 이 자동이체로 나간 돈을 지출 합계에서 뺀다 (보험료처럼 생활비로 보고 싶지 않은 돈) */
+  excludeFromSpending: boolean;
   sortOrder: number; // 목록 전체에서의 순서
 };
 

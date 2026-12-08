@@ -11,7 +11,7 @@ import { BudgetCard } from '@/components/budget/BudgetCard';
 import { PremiumLock } from '@/components/common/PremiumLock';
 import { budgetStatus, dailyAllowance } from '@/domain/budget';
 import { formatWon } from '@/domain/money';
-import { expenseByCategory, impulseExpense, recurringExpense, sumTotals } from '@/domain/stats';
+import { expenseByCategory, impulseExpense, netOf, recurringExpense, sumTotals } from '@/domain/stats';
 import { useBudgetStore } from '@/store/budgetStore';
 import { useCategoryStore } from '@/store/categoryStore';
 import { usePremiumStore } from '@/store/premiumStore';
@@ -42,7 +42,7 @@ export default function StatsScreen() {
 
   const monthDate = parseISO(`${month}-01`);
   const shiftMonth = (d: number) => setMonth(format(addMonths(monthDate, d), 'yyyy-MM'));
-  const net = totals.income - totals.expense;
+  const net = netOf(totals);
   const maxAmount = shares[0]?.amount ?? 0;
   const [monthPicker, setMonthPicker] = useState(false);
 
@@ -100,6 +100,9 @@ export default function StatsScreen() {
               value={formatWon(impulse.amount)}
               color={Colors.impulse}
             />
+          )}
+          {totals.excluded > 0 && (
+            <TotalRow label="합계에서 뺀 자동이체" value={formatWon(totals.excluded)} color={Colors.transfer} />
           )}
           <View style={styles.divider} />
           <TotalRow

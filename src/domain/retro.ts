@@ -1,5 +1,6 @@
 import { addDays, addMonths, endOfMonth, format, getISODay, parseISO, startOfWeek } from 'date-fns';
 import type { RetroPeriodType, Transaction } from '@/types';
+import { countsAsSpending } from './stats';
 
 const toKey = (d: Date) => format(d, 'yyyy-MM-dd');
 
@@ -45,7 +46,7 @@ export function shiftRetroPeriod(p: RetroPeriod, delta: number): RetroPeriod {
 type Tx = Pick<
   Transaction,
   'id' | 'type' | 'amount' | 'date' | 'categoryId' | 'necessity' | 'review' | 'recurringId'
->;
+> & { excludeFromSpending?: boolean };
 
 export type Tally = { amount: number; count: number };
 
@@ -73,8 +74,9 @@ const tally = (txs: Tx[]): Tally => ({
 
 /** 한 주기(txs)의 지출을 돌아보는 요약. prev 는 바로 앞 주기의 거래 */
 export function summarizeRetro<T extends Tx>(txs: T[], prev: Tx[]): RetroSummary<T> {
-  const expenses = txs.filter((t) => t.type === 'EXPENSE');
-  const prevExpenses = prev.filter((t) => t.type === 'EXPENSE');
+  // '합계에서 제외'한 자동이체 지출은 돌아볼 소비가 아니라서 뺀다
+  const expenses = txs.filter(countsAsSpending);
+  const prevExpenses = prev.filter(countsAsSpending);
   const impulses = expenses.filter((t) => t.necessity === 'IMPULSE');
 
   const byCategory = new Map<string | null, Tx[]>();

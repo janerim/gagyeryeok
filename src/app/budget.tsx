@@ -79,7 +79,8 @@ export default function BudgetScreen() {
           <Text style={styles.sectionTitle}>한 달 예산</Text>
           <AmountInput value={amounts[TOTAL] ?? 0} onChange={(v) => setAmounts((a) => ({ ...a, [TOTAL]: v }))} />
           <Text style={styles.hint}>
-            한 달 동안 쓸 지출 전체. 자동이체로 나가는 지출도 포함하고, 계좌 간 이체는 세지 않아요.
+            한 달 동안 쓸 지출 전체. 자동이체로 나가는 지출도 포함해요. 계좌 간 이체와 '지출 합계에서 제외'한
+            자동이체는 세지 않아요.
           </Text>
         </View>
 

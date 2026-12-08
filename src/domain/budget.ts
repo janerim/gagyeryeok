@@ -1,5 +1,6 @@
 import { differenceInCalendarDays, endOfMonth, parseISO } from 'date-fns';
 import type { Budget, Transaction } from '@/types';
+import { countsAsSpending } from './stats';
 
 export type BudgetLine = {
   /** null 이면 한 달 전체 */
@@ -30,18 +31,18 @@ const line = (categoryId: string | null, budget: number, spent: number): BudgetL
 });
 
 /**
- * 한 달 거래(txs)로 예산 대비 지출을 계산한다. 지출(EXPENSE)만 세고 이체는 세지 않는다.
+ * 한 달 거래(txs)로 예산 대비 지출을 계산한다. 지출만 세고, 이체와 '합계에서 제외'한 자동이체 지출은 세지 않는다.
  * 지워진 카테고리의 예산은 뺀다 (liveCategoryIds 에 없는 것)
  */
 export function budgetStatus(
   budgets: Budget[],
-  txs: Pick<Transaction, 'type' | 'amount' | 'categoryId'>[],
+  txs: (Pick<Transaction, 'type' | 'amount' | 'categoryId'> & { excludeFromSpending?: boolean })[],
   liveCategoryIds: ReadonlySet<string>
 ): BudgetStatus {
   let totalSpent = 0;
   const spentBy = new Map<string, number>();
   for (const t of txs) {
-    if (t.type !== 'EXPENSE') continue;
+    if (!countsAsSpending(t)) continue;
     totalSpent += t.amount;
     if (t.categoryId) spentBy.set(t.categoryId, (spentBy.get(t.categoryId) ?? 0) + t.amount);
   }

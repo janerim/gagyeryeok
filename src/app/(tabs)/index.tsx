@@ -17,7 +17,7 @@ import { budgetStatus, dailyAllowance } from '@/domain/budget';
 import { homeBalance } from '@/domain/homeBalance';
 import { formatWon, formatWonShort } from '@/domain/money';
 import { scheduledByDate } from '@/domain/recurring';
-import { dailyTotals, sumTotals } from '@/domain/stats';
+import { dailyTotals, netOf, sumTotals } from '@/domain/stats';
 import { selectHomeAccount, useAccountStore } from '@/store/accountStore';
 import { useBudgetStore } from '@/store/budgetStore';
 import { useCategoryStore } from '@/store/categoryStore';
@@ -84,7 +84,7 @@ export default function CalendarScreen() {
     const to = format(endOfMonth(parseISO(`${month}-01`)), 'yyyy-MM-dd');
     return scheduledByDate(recurrings, from, to);
   }, [recurrings, month, today]);
-  const net = totals.income - totals.expense;
+  const net = netOf(totals);
 
   // 홈 계좌의 쓸 수 있는 돈. 보고 있는 달과 상관없이 "이번 달" 기준
   const home = useMemo(() => {
@@ -142,7 +142,12 @@ export default function CalendarScreen() {
 
         <View style={styles.summary}>
           <SummaryItem label="수입" value={formatWon(totals.income)} color={Colors.income} />
-          <SummaryItem label="지출" value={formatWon(totals.expense)} color={Colors.expense} />
+          {/* 합계에서 뺀 자동이체가 있으면 얼마를 뺐는지 라벨에 같이 적는다 (합계는 그것까지 뺀 값이라서) */}
+          <SummaryItem
+            label={totals.excluded > 0 ? `지출 (제외 ${formatWonShort(totals.excluded)})` : '지출'}
+            value={formatWon(totals.expense)}
+            color={Colors.expense}
+          />
           <SummaryItem
             label="합계"
             value={(net > 0 ? '+' : '') + formatWon(net)}
@@ -226,8 +231,11 @@ export default function CalendarScreen() {
             const t = byDay.get(day.date);
             // 예정 자동이체도 이체는 칸에 표시하지 않는다 (수입·지출만)
             const planned = scheduled.get(day.date) ?? [];
+            // 합계에서 빼기로 한 자동이체는 예정 금액도 칸에 넣지 않는다 (날짜를 누르면 목록에는 나온다)
             const plannedSum = (type: 'INCOME' | 'EXPENSE') =>
-              planned.filter((r) => r.type === type).reduce((sum, r) => sum + r.amount, 0);
+              planned
+                .filter((r) => r.type === type && !(type === 'EXPENSE' && r.excludeFromSpending))
+                .reduce((sum, r) => sum + r.amount, 0);
             const plannedIncome = plannedSum('INCOME');
             const plannedExpense = plannedSum('EXPENSE');
             if (!t && plannedIncome === 0 && plannedExpense === 0) return null;
@@ -241,6 +249,12 @@ export default function CalendarScreen() {
                 {t && t.expense > 0 && (
                   <Text style={[styles.cellAmount, { color: Colors.expense }]} numberOfLines={1}>
                     {`-${formatWonShort(t.expense)}`}
+                  </Text>
+                )}
+                {/* 합계에서 뺀 자동이체 지출은 회색으로 따로. 주 합계에는 들어가지 않는다 */}
+                {t && t.excluded > 0 && (
+                  <Text style={[styles.cellAmount, { color: Colors.transfer }]} numberOfLines={1}>
+                    {`-${formatWonShort(t.excluded)}`}
                   </Text>
                 )}
                 {plannedIncome > 0 && (

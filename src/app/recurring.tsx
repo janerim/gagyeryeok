@@ -133,7 +133,9 @@ export default function RecurringScreen() {
                 (row.item.categoryId ? categoryById.get(row.item.categoryId)?.icon : null) ??
                 (row.item.type === 'TRANSFER' ? '↔︎' : null)
               }
-              sub={`${scheduleLabel(row.item)} · ${accountText(row.item)}`}
+              sub={`${scheduleLabel(row.item)} · ${accountText(row.item)}${
+                row.item.type === 'EXPENSE' && row.item.excludeFromSpending ? ' · 합계 제외' : ''
+              }`}
               next={nextOccurrence(row.item, today)}
             />
           )

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { dailyTotals, expenseByCategory, sumTotals, impulseExpense, recurringExpense } from './stats';
+import {
+  dailyTotals,
+  expenseByCategory,
+  impulseExpense,
+  netOf,
+  recurringExpense,
+  sumTotals,
+} from './stats';
 
 const tx = (type: 'INCOME' | 'EXPENSE' | 'TRANSFER', amount: number, date = '2026-11-03') => ({
   type,
@@ -11,10 +18,10 @@ describe('sumTotals', () => {
   it('수입·지출을 합산하고 이체는 제외', () => {
     expect(
       sumTotals([tx('INCOME', 3_000_000), tx('EXPENSE', 12_000), tx('EXPENSE', 8_000), tx('TRANSFER', 500_000)])
-    ).toEqual({ income: 3_000_000, expense: 20_000 });
+    ).toEqual({ income: 3_000_000, expense: 20_000, excluded: 0 });
   });
   it('빈 목록은 0', () => {
-    expect(sumTotals([])).toEqual({ income: 0, expense: 0 });
+    expect(sumTotals([])).toEqual({ income: 0, expense: 0, excluded: 0 });
   });
 });
 
@@ -25,8 +32,8 @@ describe('dailyTotals', () => {
       tx('EXPENSE', 7_000, '2026-11-01'),
       tx('INCOME', 100_000, '2026-11-02'),
     ]);
-    expect(map.get('2026-11-01')).toEqual({ income: 0, expense: 12_000 });
-    expect(map.get('2026-11-02')).toEqual({ income: 100_000, expense: 0 });
+    expect(map.get('2026-11-01')).toEqual({ income: 0, expense: 12_000, excluded: 0 });
+    expect(map.get('2026-11-02')).toEqual({ income: 100_000, expense: 0, excluded: 0 });
   });
   it('이체만 있는 날은 빠진다', () => {
     const map = dailyTotals([tx('TRANSFER', 500_000, '2026-11-05')]);
@@ -98,5 +105,30 @@ describe('impulseExpense', () => {
 
   it('없으면 0', () => {
     expect(impulseExpense([])).toEqual({ amount: 0, count: 0 });
+  });
+});
+
+describe('합계에서 제외한 지출', () => {
+  const insurance = { ...tx('EXPENSE', 150_000, '2026-11-05'), excludeFromSpending: true, categoryId: 'ins', recurringId: 'r1' };
+  const lunch = { ...tx('EXPENSE', 9_000, '2026-11-05'), categoryId: 'food', recurringId: null };
+  const pay = { ...tx('INCOME', 3_000_000, '2026-11-05'), categoryId: 'salary', recurringId: null };
+  const all = [insurance, lunch, pay];
+
+  it('지출 합계에서 빠지고 따로 모인다', () => {
+    expect(sumTotals(all)).toEqual({ income: 3_000_000, expense: 9_000, excluded: 150_000 });
+    expect(dailyTotals(all).get('2026-11-05')).toEqual({ income: 3_000_000, expense: 9_000, excluded: 150_000 });
+  });
+
+  it('순액은 나간 돈을 전부 뺀다', () => {
+    expect(netOf(sumTotals(all))).toBe(2_841_000);
+  });
+
+  it('카테고리별 지출과 자동이체 합계에도 들어가지 않는다', () => {
+    expect(expenseByCategory(all)).toEqual([{ categoryId: 'food', amount: 9_000, ratio: 1 }]);
+    expect(recurringExpense(all)).toBe(0);
+  });
+
+  it('제외한 지출만 있는 날도 날짜는 남는다', () => {
+    expect(dailyTotals([insurance]).get('2026-11-05')).toEqual({ income: 0, expense: 0, excluded: 150_000 });
   });
 });

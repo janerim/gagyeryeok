@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { format, getISODay, parseISO } from 'date-fns';
 import { useShallow } from 'zustand/react/shallow';
@@ -69,6 +69,7 @@ export default function RecurringFormScreen() {
   const [startDate, setStartDate] = useState(today);
   const groups = useRecurringGroupStore((s) => s.groups);
   const [groupId, setGroupId] = useState<string | null>(null);
+  const [excludeFromSpending, setExcludeFromSpending] = useState(false);
   const isPremium = usePremiumStore((s) => s.isPremium);
   const recurringCount = useRecurringStore((s) => s.items.length);
   const [saving, setSaving] = useState(false);
@@ -111,6 +112,7 @@ export default function RecurringFormScreen() {
     else setBillingDayText(String(existing.billingDay));
     setStartDate(existing.startDate);
     setGroupId(existing.groupId);
+    setExcludeFromSpending(existing.excludeFromSpending);
   }, [existing]);
 
   // 거래로 만들기: 그 거래 내용으로 채우고, 시작일은 거래 날짜 (오늘까지 빈 주기는 저장할 때 채워진다)
@@ -186,6 +188,7 @@ export default function RecurringFormScreen() {
       endDate: existing?.endDate ?? null,
       // 지워진 그룹이면 미분류로 저장한다
       groupId: groups.some((g) => g.id === groupId) ? groupId : null,
+      excludeFromSpending: type === 'EXPENSE' && excludeFromSpending,
     };
     setSaving(true);
     try {
@@ -382,6 +385,19 @@ export default function RecurringFormScreen() {
           <DateStepper value={startDate} onChange={setStartDate} />
         </Field>
 
+        {type === 'EXPENSE' && (
+          <View style={styles.switchRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.switchLabel}>지출 합계에서 제외</Text>
+              <Text style={styles.switchSub}>
+                보험료·대출 상환처럼 생활비로 보고 싶지 않은 돈. 기록과 계좌 잔액은 그대로이고, 달력·통계·예산의 지출
+                합계에서만 빠집니다. 지난 달 기록에도 바로 적용돼요.
+              </Text>
+            </View>
+            <Switch value={excludeFromSpending} onValueChange={setExcludeFromSpending} />
+          </View>
+        )}
+
         <Field label="그룹 (선택)">
           {!isPremium && <PremiumLock compact title="자동이체를 그룹으로 묶기" />}
           <View style={[styles.chips, !isPremium && { display: 'none' }]}>
@@ -456,6 +472,9 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 },
   noticeText: { color: Colors.textSecondary, fontSize: 14, textAlign: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  switchLabel: { fontSize: 15, fontWeight: '600', color: Colors.textPrimary },
+  switchSub: { fontSize: 12, lineHeight: 17, color: Colors.textSecondary, marginTop: 2 },
   groupLink: { paddingHorizontal: 4, paddingVertical: 8 },
   groupLinkText: { fontSize: 14, fontWeight: '600', color: Colors.primary },
   dayRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

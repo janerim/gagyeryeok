@@ -54,6 +54,19 @@ describe('budgetStatus', () => {
     expect(s.categories[0]).toMatchObject({ remaining: 0, ratio: 1, over: false });
   });
 
+  it('합계에서 제외한 자동이체 지출은 세지 않는다', () => {
+    const s = budgetStatus(
+      [
+        { categoryId: null, amount: 1000000 },
+        { categoryId: 'food', amount: 400000 },
+      ],
+      [...txs, { ...tx('EXPENSE', 150000, 'food'), excludeFromSpending: true }],
+      live
+    );
+    expect(s.total?.spent).toBe(450000);
+    expect(s.categories[0].spent).toBe(300000);
+  });
+
   it('지워진 카테고리와 0원 예산은 뺀다', () => {
     const s = budgetStatus(
       [

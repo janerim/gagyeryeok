@@ -16,6 +16,7 @@ type Row = {
   start_date: string;
   end_date: string | null;
   group_id: string | null;
+  exclude_from_spending: number;
   sort_order: number;
   created_at: string;
   updated_at: string;
@@ -35,6 +36,7 @@ const toRecurring = (r: Row): Recurring => ({
   startDate: r.start_date,
   endDate: r.end_date,
   groupId: r.group_id,
+  excludeFromSpending: r.exclude_from_spending === 1,
   sortOrder: r.sort_order,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
@@ -67,8 +69,8 @@ export class SqliteRecurringRepository implements RecurringRepository {
     await db.runAsync(
       `INSERT INTO recurring
          (id, name, type, amount, account_id, to_account_id, category_id, cycle, billing_day,
-          start_date, end_date, group_id, sort_order, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          start_date, end_date, group_id, exclude_from_spending, sort_order, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       input.name,
       input.type,
@@ -81,6 +83,7 @@ export class SqliteRecurringRepository implements RecurringRepository {
       input.startDate,
       input.endDate,
       input.groupId,
+      input.excludeFromSpending ? 1 : 0,
       sortOrder,
       now,
       now
@@ -93,7 +96,8 @@ export class SqliteRecurringRepository implements RecurringRepository {
     await db.runAsync(
       `UPDATE recurring
        SET name = ?, type = ?, amount = ?, account_id = ?, to_account_id = ?, category_id = ?,
-           cycle = ?, billing_day = ?, start_date = ?, end_date = ?, group_id = ?, updated_at = ?
+           cycle = ?, billing_day = ?, start_date = ?, end_date = ?, group_id = ?,
+           exclude_from_spending = ?, updated_at = ?
        WHERE id = ?`,
       input.name,
       input.type,
@@ -106,6 +110,7 @@ export class SqliteRecurringRepository implements RecurringRepository {
       input.startDate,
       input.endDate,
       input.groupId,
+      input.excludeFromSpending ? 1 : 0,
       nowISO(),
       id
     );

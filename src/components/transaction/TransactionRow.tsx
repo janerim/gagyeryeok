@@ -37,7 +37,10 @@ const amountText = (t: Transaction) => {
 };
 
 const amountColor = (t: Transaction) =>
-  t.type === 'EXPENSE' ? Colors.expense : t.type === 'INCOME' ? Colors.income : Colors.transfer;
+  // 합계에서 뺀 지출은 이체처럼 회색으로 (지출 합계의 빨강과 구분)
+  t.type === 'EXPENSE' && t.excludeFromSpending
+    ? Colors.transfer
+    : t.type === 'EXPENSE' ? Colors.expense : t.type === 'INCOME' ? Colors.income : Colors.transfer;
 
 /** 거래 한 줄: 카테고리(이체는 계좌 → 계좌)와 자동이체·필수/충동 배지, 계좌·메모, 리뷰, 금액 */
 export function TransactionRow({ tx, accountName, categoryById, onPress, showDate = false }: Props) {
@@ -55,6 +58,11 @@ export function TransactionRow({ tx, accountName, categoryById, onPress, showDat
             <View style={styles.badge}>
               <Ionicons name="repeat" size={11} color={Colors.primaryDark} />
               <Text style={styles.badgeText}>자동이체</Text>
+            </View>
+          )}
+          {tx.type === 'EXPENSE' && tx.excludeFromSpending && (
+            <View style={[styles.badge, { backgroundColor: Colors.surface }]}>
+              <Text style={[styles.badgeText, { color: Colors.textSecondary }]}>합계 제외</Text>
             </View>
           )}
           {tx.necessity && (

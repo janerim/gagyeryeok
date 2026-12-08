@@ -7,8 +7,10 @@ import { StatusBar } from 'expo-status-bar';
 import { Colors } from '@/constants/colors';
 import { getDB } from '@/data/db/database';
 import { useAccountStore } from '@/store/accountStore';
+import { useBudgetStore } from '@/store/budgetStore';
 import { useCategoryStore } from '@/store/categoryStore';
 import { useRecurringGroupStore } from '@/store/recurringGroupStore';
+import { usePremiumStore } from '@/store/premiumStore';
 import { useRecurringStore } from '@/store/recurringStore';
 
 export default function RootLayout() {
@@ -19,12 +21,15 @@ export default function RootLayout() {
       await getDB(); // 마이그레이션 먼저
       await Promise.all([
         useAccountStore.getState().load(),
+        useBudgetStore.getState().load(),
         useCategoryStore.getState().load(),
         useRecurringStore.getState().load(),
         useRecurringGroupStore.getState().load(),
       ]);
       await useRecurringStore.getState().generateDue();
       setReady(true);
+      // 스토어 확인은 화면을 막지 않는다. 적어 둔 구매 여부는 이 안에서 바로 읽힌다
+      usePremiumStore.getState().load().catch(console.error);
     })().catch(console.error);
   }, []);
 
@@ -72,6 +77,11 @@ export default function RootLayout() {
             options={{ presentation: 'modal', headerShown: true, title: '자동이체' }}
           />
           <Stack.Screen name="recurring" options={{ headerShown: true, title: '자동이체' }} />
+          <Stack.Screen
+            name="premium"
+            options={{ presentation: 'modal', headerShown: true, title: '프리미엄' }}
+          />
+          <Stack.Screen name="budget" options={{ headerShown: true, title: '예산' }} />
           <Stack.Screen name="retro" options={{ headerShown: true, title: '회고' }} />
           <Stack.Screen
             name="recurring-groups"

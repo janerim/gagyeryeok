@@ -16,6 +16,8 @@ export interface TransactionRepository {
   linkToRecurring(id: string, recurringId: string): Promise<void>;
   /** 연결을 해제한다. 다시 자동 연결되지 않고, 그 주기 거래도 다시 만들어지지 않는다 */
   unlinkFromRecurring(id: string): Promise<void>;
+  /** 이 자동이체로 기록된 거래 전부(지난 달 포함)의 '지출 합계에서 제외'를 맞춘다 */
+  setExcludedByRecurring(recurringId: string, excluded: boolean): Promise<void>;
   softDelete(id: string): Promise<void>;
   /** 해당 유형에서 최근 사용한 카테고리 id, 최근 순 */
   recentCategoryIds(type: TransactionType, limit: number): Promise<string[]>;

@@ -161,4 +161,24 @@ export const MIGRATIONS: ((db: SQLiteDatabase) => Promise<void>)[] = [
       );
     `);
   },
+  // v8: 예산. 달마다 따로 두지 않고 매달 같은 금액. category_id 가 NULL 인 줄이 한 달 전체 예산
+  async (db) => {
+    await db.execAsync(`
+      CREATE TABLE budget (
+        id          TEXT PRIMARY KEY,
+        category_id TEXT,
+        amount      INTEGER NOT NULL,
+        created_at  TEXT NOT NULL,
+        updated_at  TEXT NOT NULL
+      );
+      CREATE UNIQUE INDEX idx_budget_category ON budget(COALESCE(category_id, ''));
+    `);
+  },
+  // v9: 지출 합계에서 빼는 자동이체. 거래에도 같은 값을 적어 둔다 (자동이체가 지워져도 그 거래는 계속 빠지게)
+  async (db) => {
+    await db.execAsync(`
+      ALTER TABLE recurring ADD COLUMN exclude_from_spending INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE "transaction" ADD COLUMN exclude_from_spending INTEGER NOT NULL DEFAULT 0;
+    `);
+  },
 ];

@@ -44,6 +44,9 @@ export const useRecurringStore = create<RecurringStore>((set, get) => ({
   },
   edit: async (id, input) => {
     await repositories.recurring.update(id, input);
+    // 합계에서 뺄지는 지난 달 거래에도 바로 적용한다 (금액·계좌와 달리 과거 기록을 바꾸는 게 아니라 보는 방식이라서)
+    await repositories.transaction.setExcludedByRecurring(id, excludes(input));
+    await useTransactionStore.getState().reload();
     await get().load();
     await get().generateDue();
   },
@@ -76,6 +79,10 @@ export const useRecurringStore = create<RecurringStore>((set, get) => ({
   },
 }));
 
+/** 합계에서 빼는 것은 지출형만. 수입·이체는 원래 지출 합계에 들어가지 않는다 */
+const excludes = (r: Pick<Recurring, 'type' | 'excludeFromSpending'>) =>
+  r.type === 'EXPENSE' && r.excludeFromSpending;
+
 function toTransactionInput(r: Recurring, date: string) {
   return {
     type: r.type,
@@ -85,6 +92,7 @@ function toTransactionInput(r: Recurring, date: string) {
     toAccountId: r.type === 'TRANSFER' ? r.toAccountId : null,
     categoryId: r.type === 'TRANSFER' ? null : r.categoryId,
     memo: r.name,
+    excludeFromSpending: excludes(r),
   };
 }
 

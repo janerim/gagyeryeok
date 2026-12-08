@@ -122,6 +122,13 @@ describe('summarizeRetro', () => {
     expect(s.unmarked.map((t) => t.amount)).toEqual([12000, 4500]);
   });
 
+  it('합계에서 제외한 자동이체 지출은 회고에서 뺀다', () => {
+    const insurance = { ...tx(150000, '2026-11-18', null, { recurringId: 'r2' }), excludeFromSpending: true };
+    const withExcluded = summarizeRetro([...week, insurance], [...prev, insurance]);
+    expect(withExcluded.expense).toBe(87700);
+    expect(withExcluded.prevExpense).toBe(70000);
+  });
+
   it('거래가 없으면 비어 있다', () => {
     const empty = summarizeRetro([], []);
     expect(empty.expense).toBe(0);

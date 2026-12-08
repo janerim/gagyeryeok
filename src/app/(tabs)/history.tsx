@@ -184,6 +184,7 @@ export default function HistoryScreen() {
         </Text>
         <Text style={styles.summaryText}>
           지출 <Text style={{ color: Colors.expense }}>{formatWon(totals.expense)}</Text>
+          {totals.excluded > 0 && ` (제외 ${formatWon(totals.excluded)})`}
         </Text>
         <Text style={styles.summaryText}>{filtered.length}건</Text>
       </View>

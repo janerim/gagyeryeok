@@ -7,9 +7,14 @@ import { Colors } from '@/constants/colors';
 import { MonthNavigator } from '@/components/calendar/MonthNavigator';
 import { MonthPickerSheet } from '@/components/calendar/MonthPickerSheet';
 import { ScreenHeader, headerButtonStyles as hb } from '@/components/common/ScreenHeader';
+import { BudgetCard } from '@/components/budget/BudgetCard';
+import { PremiumLock } from '@/components/common/PremiumLock';
+import { budgetStatus, dailyAllowance } from '@/domain/budget';
 import { formatWon } from '@/domain/money';
-import { expenseByCategory, impulseExpense, recurringExpense, sumTotals } from '@/domain/stats';
+import { expenseByCategory, impulseExpense, netOf, recurringExpense, sumTotals } from '@/domain/stats';
+import { useBudgetStore } from '@/store/budgetStore';
 import { useCategoryStore } from '@/store/categoryStore';
+import { usePremiumStore } from '@/store/premiumStore';
 import { useTransactionStore } from '@/store/transactionStore';
 
 /** 월별 통계: 수입·지출·순액, 카테고리별 지출 비율. 카테고리를 누르면 그 카테고리 내역으로 */
@@ -26,10 +31,18 @@ export default function StatsScreen() {
   const shares = useMemo(() => expenseByCategory(items), [items]);
   const recurring = useMemo(() => recurringExpense(items), [items]);
   const impulse = useMemo(() => impulseExpense(items), [items]);
+  const isPremium = usePremiumStore((s) => s.isPremium);
+  const budgets = useBudgetStore((s) => s.budgets);
+  // 예산은 매달 같은 금액이라 지난달을 봐도 그 달 지출과 견준다
+  const budget = useMemo(
+    () => budgetStatus(budgets, items, new Set(categories.map((c) => c.id))),
+    [budgets, items, categories]
+  );
+  const hasBudget = budget.total !== null || budget.categories.length > 0;
 
   const monthDate = parseISO(`${month}-01`);
   const shiftMonth = (d: number) => setMonth(format(addMonths(monthDate, d), 'yyyy-MM'));
-  const net = totals.income - totals.expense;
+  const net = netOf(totals);
   const maxAmount = shares[0]?.amount ?? 0;
   const [monthPicker, setMonthPicker] = useState(false);
 
@@ -88,6 +101,9 @@ export default function StatsScreen() {
               color={Colors.impulse}
             />
           )}
+          {totals.excluded > 0 && (
+            <TotalRow label="합계에서 뺀 자동이체" value={formatWon(totals.excluded)} color={Colors.transfer} />
+          )}
           <View style={styles.divider} />
           <TotalRow
             label="순액"
@@ -96,6 +112,30 @@ export default function StatsScreen() {
             bold
           />
         </View>
+
+        {!isPremium ? (
+          <View style={styles.budgetLock}>
+            <PremiumLock compact title="예산 세우고 남은 돈 보기" />
+          </View>
+        ) : hasBudget ? (
+          <BudgetCard
+            status={budget}
+            allowance={
+              budget.total
+                ? dailyAllowance(budget.total.remaining, month, format(new Date(), 'yyyy-MM-dd'))
+                : null
+            }
+            categoryLabel={(id) => {
+              const c = categoryById.get(id);
+              return c ? `${c.icon ? c.icon + ' ' : ''}${c.name}` : '카테고리 없음';
+            }}
+          />
+        ) : (
+          <Pressable onPress={() => router.push('/budget')} style={styles.budgetEmpty}>
+            <Text style={styles.budgetEmptyText}>예산을 세우면 남은 돈을 여기서 볼 수 있어요</Text>
+            <Text style={styles.budgetEmptyLink}>예산 세우기 ›</Text>
+          </Pressable>
+        )}
 
         <Text style={styles.sectionTitle}>카테고리별 지출</Text>
         {shares.length === 0 && <Text style={styles.empty}>이번 달 지출이 없습니다.</Text>}
@@ -160,6 +200,19 @@ const styles = StyleSheet.create({
   totalValue: { fontSize: 16, fontWeight: '600' },
   bold: { fontWeight: '800', fontSize: 17 },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: Colors.border },
+  budgetLock: { marginTop: 12 },
+  budgetEmpty: {
+    marginTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: Colors.surface,
+  },
+  budgetEmptyText: { flex: 1, fontSize: 13, color: Colors.textSecondary },
+  budgetEmptyLink: { fontSize: 13, fontWeight: '700', color: Colors.primary },
   sectionTitle: {
     marginTop: 24,
     marginBottom: 8,

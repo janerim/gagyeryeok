@@ -1,13 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { format } from 'date-fns';
 import { Colors } from '@/constants/colors';
@@ -29,6 +21,8 @@ import { selectVisibleAccounts, useAccountStore } from '@/store/accountStore';
 import { useCategoryStore } from '@/store/categoryStore';
 import { useRecurringStore } from '@/store/recurringStore';
 import { useTransactionStore } from '@/store/transactionStore';
+import { PremiumLock } from '@/components/common/PremiumLock';
+import { usePremiumStore } from '@/store/premiumStore';
 import type { Account, Necessity, TransactionInput, TransactionType } from '@/types';
 
 const TYPE_COLOR: Record<TransactionType, string> = {
@@ -56,6 +50,8 @@ export default function TransactionFormScreen() {
   // 지출을 돌아보는 표시(필수/충동)와 한 줄 리뷰. 지출에만 저장된다
   const [necessity, setNecessity] = useState<Necessity | null>(null);
   const [review, setReview] = useState('');
+  const [excluded, setExcluded] = useState(false);
+  const isPremium = usePremiumStore((s) => s.isPremium);
   const [saving, setSaving] = useState(false);
   const [recurringId, setRecurringId] = useState<string | null>(null);
   const [linkPicker, setLinkPicker] = useState(false);
@@ -86,6 +82,7 @@ export default function TransactionFormScreen() {
       setNecessity(tx.necessity);
       setReview(tx.review ?? '');
       setRecurringId(tx.recurringId);
+      setExcluded(tx.excludeFromSpending);
     });
   }, [id]);
 
@@ -121,6 +118,7 @@ export default function TransactionFormScreen() {
       memo: memo.trim() || null,
       necessity: type === 'EXPENSE' ? necessity : null,
       review: type === 'EXPENSE' ? review.trim() || null : null,
+      excludeFromSpending: type === 'EXPENSE' && excluded,
     };
     setSaving(true);
     try {
@@ -141,6 +139,8 @@ export default function TransactionFormScreen() {
     try {
       await linkToRecurring(id, rid);
       setRecurringId(rid);
+      // 연결하면 그 자동이체의 '합계에서 제외' 설정을 따라간다
+      setExcluded(recurrings.find((r) => r.id === rid)?.excludeFromSpending ?? false);
     } catch (e: any) {
       Alert.alert('연결 실패', e?.message ?? String(e));
     }
@@ -155,7 +155,10 @@ export default function TransactionFormScreen() {
         style: 'destructive',
         onPress: () =>
           unlinkFromRecurring(id)
-            .then(() => setRecurringId(null))
+            .then(() => {
+              setRecurringId(null);
+              setExcluded(false);
+            })
             .catch((e) => Alert.alert('해제 실패', e?.message ?? String(e))),
       },
     ]);
@@ -258,15 +261,19 @@ export default function TransactionFormScreen() {
                 />
               ))}
             </View>
-            <TextInput
-              style={inputStyle}
-              value={review}
-              onChangeText={setReview}
-              placeholder="한 줄 리뷰. 예: 없어도 됐다, 잘 샀다"
-              placeholderTextColor={Colors.textSecondary}
-              returnKeyType="done"
-              maxLength={100}
-            />
+            {isPremium ? (
+              <TextInput
+                style={inputStyle}
+                value={review}
+                onChangeText={setReview}
+                placeholder="한 줄 리뷰. 예: 없어도 됐다, 잘 샀다"
+                placeholderTextColor={Colors.textSecondary}
+                returnKeyType="done"
+                maxLength={100}
+              />
+            ) : (
+              <PremiumLock compact title="한 줄 리뷰 남기기" />
+            )}
           </Field>
         )}
 
@@ -311,6 +318,20 @@ export default function TransactionFormScreen() {
         <Field label="날짜" inline>
           <DateStepper value={date} onChange={setDate} />
         </Field>
+        {/* 새 거래 입력은 짧게 두려고, 이미 적은 지출을 고칠 때만 보여 준다 */}
+        {isEdit && type === 'EXPENSE' && (
+          <View style={styles.switchRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.switchLabel}>지출 합계에서 제외</Text>
+              <Text style={styles.switchSub}>
+                {recurringId
+                  ? '자동이체의 설정을 따라갑니다. 자동이체를 고치면 그 값으로 다시 맞춰져요.'
+                  : '기록과 잔액은 그대로 두고, 달력·통계·예산의 지출 합계에서만 뺍니다.'}
+              </Text>
+            </View>
+            <Switch value={excluded} onValueChange={setExcluded} />
+          </View>
+        )}
       </ScrollView>
 
       <FormFooter
@@ -359,6 +380,9 @@ function AccountChips({
 }
 
 const styles = StyleSheet.create({
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  switchLabel: { fontSize: 15, fontWeight: '600', color: Colors.textPrimary },
+  switchSub: { fontSize: 12, lineHeight: 17, color: Colors.textSecondary, marginTop: 2 },
   screen: { flex: 1, backgroundColor: Colors.background },
   container: { padding: 20, gap: 20, paddingBottom: 40 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 },

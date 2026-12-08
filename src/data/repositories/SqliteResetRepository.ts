@@ -69,6 +69,12 @@ async function categories(db: SQLiteDatabase): Promise<void> {
       now
     );
   }
+  // 없어진 카테고리의 예산은 보여줄 곳이 없다. 전체 예산과 남은 카테고리의 예산은 둔다
+  await db.runAsync(
+    `DELETE FROM budget
+     WHERE category_id IS NOT NULL
+       AND category_id NOT IN (SELECT id FROM category WHERE deleted_at IS NULL)`
+  );
   // 지워진 카테고리 중 어느 거래·자동이체도 쓰지 않는 것은 이름을 보여줄 일이 없으니 완전히 지운다
   await db.runAsync(
     `DELETE FROM category
@@ -121,6 +127,7 @@ export class SqliteResetRepository implements ResetRepository {
     // 거래와 자동이체가 모두 없어진 뒤라 계좌를 참조하는 것이 남지 않는다
     return this.run(recurrings, transactions, categories, async (db) => {
       await db.runAsync('DELETE FROM account');
+      await db.runAsync('DELETE FROM budget');
     });
   }
 }

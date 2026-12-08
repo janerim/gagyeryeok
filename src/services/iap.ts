@@ -111,3 +111,21 @@ export async function restorePremium(): Promise<boolean> {
   await iap.restorePurchases();
   return (await ownsPremium()) === true;
 }
+
+/**
+ * TestFlight·개발 빌드인지. App Store 에서 받은 앱이면 false.
+ * 확인하지 못하면 false (정식 버전에서 테스트용 잠금 해제가 열리는 일이 없게)
+ */
+export async function isTestBuild(): Promise<boolean> {
+  if (__DEV__) return true;
+  const iap = load();
+  if (!iap || !(await connected())) return false;
+  try {
+    // TestFlight 로 받은 앱은 Sandbox, App Store 에서 받은 앱은 Production
+    const app = await iap.getAppTransactionIOS();
+    return !!app && app.environment !== 'Production';
+  } catch (e) {
+    console.error(e);
+    return false;
+  }
+}

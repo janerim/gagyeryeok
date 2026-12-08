@@ -3,7 +3,15 @@ import { File, Paths } from 'expo-file-system';
 import * as iap from '@/services/iap';
 
 type PremiumStore = {
+  /** 프리미엄 기능을 열지. 실제로 샀거나, 테스트 빌드에서 열어 둔 경우 */
   isPremium: boolean;
+  /** 실제로 구매했는지 */
+  owned: boolean;
+  /** TestFlight·개발 빌드. 이때만 구매 없이 여닫는 스위치를 보여 준다. App Store 버전에서는 항상 false */
+  testBuild: boolean;
+  /** 테스트 빌드에서 프리미엄을 열어 둘지 (기본 켬) */
+  testUnlock: boolean;
+  setTestUnlock: (on: boolean) => void;
   /** 스토어에 표시되는 가격. 아직 못 불러왔으면 null */
   price: string | null;
   /** 결제 시트가 떠 있거나 복원 중 */
@@ -24,38 +32,51 @@ type PremiumStore = {
  */
 const cacheFile = () => new File(Paths.document, 'premium.json');
 
-function readCache(): boolean {
+type Cache = { premium: boolean; testUnlock: boolean };
+
+function readCache(): Cache {
   try {
     const file = cacheFile();
-    return file.exists && JSON.parse(file.textSync()).premium === true;
+    const data = file.exists ? JSON.parse(file.textSync()) : {};
+    return { premium: data.premium === true, testUnlock: data.testUnlock !== false };
   } catch {
-    return false;
+    return { premium: false, testUnlock: true };
   }
 }
 
-function writeCache(premium: boolean) {
+function writeCache(cache: Cache) {
   try {
     const file = cacheFile();
     file.create({ overwrite: true });
-    file.write(JSON.stringify({ premium }));
+    file.write(JSON.stringify(cache));
   } catch (e) {
     console.error(e);
   }
 }
 
 export const usePremiumStore = create<PremiumStore>((set, get) => {
-  const grant = (premium: boolean) => {
-    if (get().isPremium !== premium) writeCache(premium);
-    set({ isPremium: premium });
+  /** 바뀐 값을 반영하고 isPremium 을 다시 계산한다. 테스트 빌드 여부는 적어 두지 않고 켤 때마다 확인한다 */
+  const apply = (patch: Partial<Pick<PremiumStore, 'owned' | 'testBuild' | 'testUnlock'>>) => {
+    const next = { owned: get().owned, testBuild: get().testBuild, testUnlock: get().testUnlock, ...patch };
+    if (next.owned !== get().owned || next.testUnlock !== get().testUnlock) {
+      writeCache({ premium: next.owned, testUnlock: next.testUnlock });
+    }
+    set({ ...next, isPremium: next.owned || (next.testBuild && next.testUnlock) });
   };
+  const grant = (owned: boolean) => apply({ owned });
 
   return {
     isPremium: false,
+    owned: false,
+    testBuild: false,
+    testUnlock: true,
+    setTestUnlock: (on) => apply({ testUnlock: on }),
     price: null,
     busy: false,
     error: null,
     load: async () => {
-      set({ isPremium: readCache() });
+      const cache = readCache();
+      set({ owned: cache.premium, testUnlock: cache.testUnlock, isPremium: cache.premium });
       await iap.connect({
         granted: () => {
           grant(true);
@@ -67,6 +88,7 @@ export const usePremiumStore = create<PremiumStore>((set, get) => {
       // 환불됐으면 여기서 풀린다. 스토어가 답하지 않으면(null) 적어 둔 값을 그대로 둔다
       const owned = await iap.ownsPremium();
       if (owned !== null) grant(owned);
+      apply({ testBuild: await iap.isTestBuild() });
     },
     loadPrice: async () => {
       if (get().price) return;
@@ -80,7 +102,7 @@ export const usePremiumStore = create<PremiumStore>((set, get) => {
       set({ busy: false, ...(opened ? {} : { error: 'App Store 에 연결할 수 없습니다.' }) });
     },
     restore: async () => {
-      if (get().busy) return get().isPremium;
+      if (get().busy) return get().owned;
       set({ busy: true, error: null });
       try {
         const owned = await iap.restorePremium();

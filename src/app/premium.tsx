@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +9,8 @@ import { usePremiumStore } from '@/store/premiumStore';
 
 /** 프리미엄 구매 화면: 무엇이 열리는지, 가격, 구매·구매 복원 */
 export default function PremiumScreen() {
-  const { isPremium, price, busy, error, loadPrice, purchase, restore } = usePremiumStore();
+  const { owned, testBuild, testUnlock, setTestUnlock, price, busy, error, loadPrice, purchase, restore } =
+    usePremiumStore();
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
@@ -45,6 +46,19 @@ export default function PremiumScreen() {
           ))}
         </View>
 
+        {testBuild && (
+          <View style={styles.test}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.testTitle}>테스트 빌드: 프리미엄 열어 두기</Text>
+              <Text style={styles.testDesc}>
+                TestFlight 에서만 보이는 스위치입니다. 끄면 무료 사용자의 잠긴 화면을 볼 수 있어요. App Store
+                버전에는 나오지 않습니다.
+              </Text>
+            </View>
+            <Switch value={testUnlock} onValueChange={setTestUnlock} />
+          </View>
+        )}
+
         <Text style={styles.note}>
           한 번 결제하면 계속 쓸 수 있습니다. 구독이 아닙니다.{'\n'}
           결제는 Apple 이 처리하며, 같은 Apple 계정의 다른 기기에서는 구매 복원으로 다시 열 수 있습니다.
@@ -53,7 +67,7 @@ export default function PremiumScreen() {
 
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
         {error && <Text style={styles.error}>{error}</Text>}
-        {isPremium ? (
+        {owned ? (
           <>
             <View style={styles.owned}>
               <Ionicons name="checkmark-circle" size={20} color={Colors.primary} />
@@ -95,6 +109,17 @@ const styles = StyleSheet.create({
   feature: { flexDirection: 'row', gap: 10 },
   featureTitle: { fontSize: 15, fontWeight: '700', color: Colors.textPrimary },
   featureDesc: { marginTop: 2, fontSize: 13, lineHeight: 18, color: Colors.textSecondary },
+  test: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  testTitle: { fontSize: 14, fontWeight: '700', color: Colors.textPrimary },
+  testDesc: { marginTop: 2, fontSize: 12, lineHeight: 17, color: Colors.textSecondary },
   note: { fontSize: 12, lineHeight: 18, color: Colors.textSecondary },
   footer: {
     paddingHorizontal: 16,

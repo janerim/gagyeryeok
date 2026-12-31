@@ -9,7 +9,7 @@ import ReorderableList, {
 } from 'react-native-reorderable-list';
 import { Colors } from '@/constants/colors';
 import { formatWon } from '@/domain/money';
-import { monthTotal, nextOccurrence, scheduleLabel } from '@/domain/recurring';
+import { monthTotalsByType, nextOccurrence, scheduleLabel } from '@/domain/recurring';
 import {
   flattenSections,
   groupRecurrings,
@@ -25,6 +25,7 @@ import { useRecurringStore } from '@/store/recurringStore';
 import type { Recurring, RecurringGroup } from '@/types';
 
 type Row = RecurringListRow<Recurring, RecurringGroup>;
+type GroupTotals = { expense: number; transfer: number; income: number; count: number };
 
 /**
  * 자동이체 목록: 이번 달 합계, 그룹별로 묶은 항목(주기·계좌·다음 출금일).
@@ -45,10 +46,9 @@ export default function RecurringScreen() {
   const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
 
   const today = format(new Date(), 'yyyy-MM-dd');
-  // 나가는 돈(지출·이체)과 들어오는 돈(수입)은 따로 합산한다
+  // 지출만 "나가는 돈"으로 센다. 내 계좌 사이 이체와 들어오는 돈(수입)은 따로 보여 준다
   const month = today.slice(0, 7);
-  const total = monthTotal(items.filter((r) => r.type !== 'INCOME'), month);
-  const incomeTotal = monthTotal(items.filter((r) => r.type === 'INCOME'), month);
+  const total = monthTotalsByType(items, month);
 
   // 편집 중에는 빈 그룹도 보여야 그 그룹으로 끌어다 놓을 수 있다. 그룹이 없으면 머리글 없는 목록
   const rows = useMemo(
@@ -74,16 +74,12 @@ export default function RecurringScreen() {
 
   /** 머리글에 보여줄 그 그룹의 이번 달 합계와 개수. 편집 중에는 머리글 아래에 지금 놓여 있는 항목 기준 */
   const groupTotals = useMemo(() => {
-    const map = new Map<string, { out: number; income: number; count: number }>();
+    const map = new Map<string, GroupTotals>();
     let members: Recurring[] = [];
     let key: string | null = null;
     const flush = () => {
       if (key === null) return;
-      map.set(key, {
-        out: monthTotal(members.filter((r) => r.type !== 'INCOME'), month),
-        income: monthTotal(members.filter((r) => r.type === 'INCOME'), month),
-        count: members.length,
-      });
+      map.set(key, { ...monthTotalsByType(members, month), count: members.length });
     };
     for (const row of editing ? list : rows) {
       if (row.kind === 'header') {
@@ -121,14 +117,22 @@ export default function RecurringScreen() {
       />
       <View style={styles.summary}>
         <View style={styles.summaryRow}>
-          <Text style={styles.summaryLabel}>이번 달 자동이체</Text>
-          <Text style={styles.summaryValue}>{formatWon(total)}원</Text>
+          <Text style={styles.summaryLabel}>이번 달 자동이체 지출</Text>
+          <Text style={styles.summaryValue}>{formatWon(total.expense)}원</Text>
         </View>
-        {incomeTotal > 0 && (
+        {total.transfer > 0 && (
+          <View style={styles.summaryRow}>
+            <Text style={styles.summaryLabel}>이번 달 계좌 간 이체</Text>
+            <Text style={[styles.summaryValue, { color: Colors.transfer }]}>
+              {formatWon(total.transfer)}원
+            </Text>
+          </View>
+        )}
+        {total.income > 0 && (
           <View style={styles.summaryRow}>
             <Text style={styles.summaryLabel}>이번 달 자동 입금</Text>
             <Text style={[styles.summaryValue, { color: Colors.income }]}>
-              +{formatWon(incomeTotal)}원
+              +{formatWon(total.income)}원
             </Text>
           </View>
         )}
@@ -214,7 +218,7 @@ function GroupHeader({
   onPress,
 }: {
   name: string;
-  totals?: { out: number; income: number; count: number };
+  totals?: GroupTotals;
   collapsed: boolean;
   /** 없으면(편집 중) 누를 수 없다 */
   onPress?: () => void;
@@ -235,8 +239,12 @@ function GroupHeader({
       {totals && totals.income > 0 && (
         <Text style={[styles.groupTotal, { color: Colors.income }]}>+{formatWon(totals.income)}</Text>
       )}
-      {totals && (totals.out > 0 || totals.income === 0) && (
-        <Text style={styles.groupTotal}>{formatWon(totals.out)}원</Text>
+      {/* 내 계좌 사이 이체는 지출과 섞지 않고 회색으로 따로 */}
+      {totals && totals.transfer > 0 && (
+        <Text style={[styles.groupTotal, { color: Colors.transfer }]}>이체 {formatWon(totals.transfer)}</Text>
+      )}
+      {totals && (totals.expense > 0 || (totals.income === 0 && totals.transfer === 0)) && (
+        <Text style={styles.groupTotal}>{formatWon(totals.expense)}원</Text>
       )}
     </Pressable>
   );

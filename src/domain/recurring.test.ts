@@ -5,6 +5,7 @@ import {
   dueOccurrences,
   matchRecurringLinks,
   monthTotal,
+  monthTotalsByType,
   nextOccurrence,
   occurrencesBetween,
   scheduleLabel,
@@ -124,6 +125,24 @@ describe('monthTotal', () => {
     ];
     expect(monthTotal(rs, '2026-11')).toBe(517_000);
     expect(monthTotal(rs, '2027-03')).toBe(616_000);
+  });
+});
+
+describe('monthTotalsByType', () => {
+  it('지출·이체·수입을 따로 합산한다', () => {
+    const rs = [
+      { ...monthly(25), amount: 17_000, type: 'EXPENSE' as const },
+      { ...monthly(22), amount: 500_000, type: 'EXPENSE' as const },
+      { ...monthly(1), amount: 2_500_000, type: 'TRANSFER' as const },
+      { ...monthly(1), amount: 400_000, type: 'TRANSFER' as const },
+      { ...monthly(21), amount: 3_000_000, type: 'INCOME' as const },
+    ];
+    expect(monthTotalsByType(rs, '2026-11')).toEqual({
+      expense: 517_000,
+      transfer: 2_900_000,
+      income: 3_000_000,
+    });
+    expect(monthTotalsByType([], '2026-11')).toEqual({ expense: 0, transfer: 0, income: 0 });
   });
 });
 

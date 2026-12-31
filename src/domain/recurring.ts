@@ -88,6 +88,18 @@ export function monthTotal(rs: (Schedule & Pick<Recurring, 'amount'>)[], month: 
   return rs.reduce((sum, r) => sum + r.amount * occurrencesBetween(r, from, to).length, 0);
 }
 
+/**
+ * month 의 자동이체 합계를 종류별로. 지출만 "나가는 돈"이고, 내 계좌 사이를 옮기는 이체는 따로 센다
+ * (이체까지 더하면 급여 통장 → 생활비 통장 같은 돈이 지출처럼 보인다)
+ */
+export function monthTotalsByType(
+  rs: (Schedule & Pick<Recurring, 'amount' | 'type'>)[],
+  month: string
+): { expense: number; transfer: number; income: number } {
+  const of = (type: Recurring['type']) => monthTotal(rs.filter((r) => r.type === type), month);
+  return { expense: of('EXPENSE'), transfer: of('TRANSFER'), income: of('INCOME') };
+}
+
 /** 예: "매주 수요일", "매월 25일", "매월 말일", "매년 3월 5일" */
 export function scheduleLabel(r: Pick<Recurring, 'cycle' | 'billingDay' | 'startDate'>): string {
   if (r.cycle === 'WEEKLY') return `매주 ${WEEKDAY_NAMES[r.billingDay - 1]}요일`;
